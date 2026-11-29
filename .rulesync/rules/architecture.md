@@ -21,7 +21,7 @@ globs: ["src/**", "tests/**", "cli/**"]
 ## Clean Architecture Layers
 
 ```
-apis/            <- HTTP boundary: FastAPI routers, Pydantic request/response schemas
+cli/             <- Presentation layer as CLI.
 application/     <- Use cases: orchestrate core + infra, no framework imports
 core/            <- Domain logic: agents, preprocessors, stores, model_registry, types
 infrastructure/  <- External I/O: DB sessions, boto3 clients, third-party APIs, File systems

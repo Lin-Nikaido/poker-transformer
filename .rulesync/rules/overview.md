@@ -19,11 +19,10 @@ Poker AI transformer model develop
 
 ```
 src/poker/
-  cli/              # Typer command-line boundary
-  application/      # Training, inference, and evaluation use cases
-  core/             # Poker domain types, rules, policies, and algorithms
-  infrastructure/   # Game engine, checkpoint, and external adapters
-  config/           # Configuration loading and validation
+  cli/              # Typer CLI as presentation layer.
+  application/      # Use-case orchestration (chat, analysis, cms, dashboard, features, user, validation)
+  core/             # Domain logic: agents, preprocessors, stores, types
+  infrastructure/   # External clients, DB connections, session service
 tests/
   unittests/        # Fast unit tests, mirroring src/ layer structure
   integration/      # End-to-end tests against real or mocked services
@@ -58,8 +57,9 @@ Primary documents:
 ## Working rules
 
 1. Do not implement based only on local assumptions.
-2. Check the relevant document in `/docs` before changing code.
-3. Read `/docs/CODING_RULES.md` and follow its **Coding Guide**
+2. Check the relevant document in `docs` before changing code.
+   1. Read `docs/ARCHITECTURE.md` and understand architecture about this project.
+   2. Read `docs/CODING_RULES.md` and follow its **Coding Guide**
 3. Follow existing architecture and coding rules.
 4. Prefer minimal, consistent changes over broad rewrites.
 5. Do not bypass existing abstractions.
@@ -67,7 +67,6 @@ Primary documents:
 7. When changing behavior, update tests accordingly.
 8. When adding new behavior, follow the existing test structure.
 9. Keep unit tests independent from LocalStack, real AWS, Microsoft 365, Box, Azure, Google APIs, and repository secrets.
-10. Mark real cloud integration tests with `real_aws`; mark ECS dispatch tests with both `real_aws` and `ecs`.
 
 
 ## General principle
@@ -79,6 +78,7 @@ Primary documents:
 ## Workflow
 
 - **Plan first**: Present an implementation plan and wait for user approval before making significant changes.
+- **Git workflow**: Before editing, confirm the local branch is the intended PR branch and is up to date with its remote tracking branch. Make and verify changes locally, review the complete diff, stage only the intended files, and create a local commit before pushing that commit. Do not update the remote branch through GitHub APIs or another path that bypasses the local commit. After pushing, verify the remote branch points to the pushed commit and confirm the local worktree is clean. If local changes or branch divergence prevent this workflow, preserve all changes and report the blocker instead of resetting, discarding, or bypassing it.
 - **Verify**: After implementation, run `uv run ruff format --check src/ tests/ && uv run ruff check src/ tests/ && uv run pytest tests/unittests/ -v`.
 - **Testing boundary**: Unit tests must not require LocalStack, real AWS, Microsoft 365, Box, Azure, Google APIs, or repository secrets. Use fakes, `botocore.stub.Stubber`, `moto`, or `tests/mockups/`.
 - **Multi-phase**: Significant tasks use `/build` (features) or `/fix` (bugs), which define phase gates and require explicit approval at each step.

@@ -27,8 +27,10 @@ async def test_play_usecase_propagates_core_result(
     recorder: BaseGameObserver,
 ) -> None:
     game = GameRunner(engine=mock_game_engine)
+    mock_game_engine.start_hand(starting_stacks=(100,) * 6)
     expected_output = HandResult(
         hand_id=mock_uuid(100),
+        table_state=mock_game_engine.get_table_state(),
         players=tuple(
             PlayerHandResult(
                 player_id=mock_uuid(index),

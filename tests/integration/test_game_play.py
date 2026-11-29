@@ -64,7 +64,7 @@ async def test_human_and_five_models_share_engine_and_preserve_identity_across_h
         for _, decision in recorder.decisions[1:]
     )
     assert all(
-        not hasattr(player, "hand")
+        player.hand is None
         for request, _ in recorder.decisions
         for player in request.observation.public_state.players
     )

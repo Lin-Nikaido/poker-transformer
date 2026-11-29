@@ -18,6 +18,7 @@ from pydantic import alias_generators
 
 from poker.core.types.primitives import ChipAmount
 from poker.core.types.primitives import Seat
+from poker.core.types.table import TableState
 
 
 class PlayerHandResult(BaseModel):
@@ -51,3 +52,4 @@ class HandResult(BaseModel):
 
     hand_id: UUID
     players: tuple[PlayerHandResult, ...] = Field(min_length=6, max_length=6)
+    table_state: TableState

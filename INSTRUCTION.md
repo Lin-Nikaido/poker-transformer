@@ -108,6 +108,13 @@ The Step 01 MVP specification has been agreed with the user:
   Test betting, raising, all-ins, hand ranking, payouts, and chip conservation
   under the agreed rules, including edge cases. Dependencies: 04.
 
+- [ ] **05.5. Verify interactive gameplay against random players.**
+  Provide a local CLI smoke test for one human and five `RandomPlayer` instances.
+  Display public table state, legal actions, the player's hand, and the final
+  board, results, and hand history. Use `TableState` as the public information
+  contract and preserve private cards. Verify gameplay and terminal output for
+  fold and showdown cases. Dependencies: 05.
+
 - [ ] **06. Define the RL environment and reward contract.**
   Expose reset, player observations, legal actions, transitions, rewards, and
   termination. Define per-player terminal chip-profit rewards and their scaling
@@ -198,10 +205,11 @@ The Step 01 MVP specification has been agreed with the user:
     rule-based, and frozen-policy opponents, and a target of positive mean
     profit with a 95% confidence interval above zero over at least 20,000
     hands against the fixed rule-based opponent, repeated across seeds.
-- Implementation steps completed: 01, 02, 03, 04, and 05. Step 05 is in draft
+- Implementation steps completed: 01, 02, 03, 04, and 05. Step 05 is in
   PR [#3](https://github.com/Lin-Nikaido/poker-transformer/pull/3) from
   `feat/step-05-mvp-game-rules`.
-- Next step: 06, define the RL environment and reward contract.
+- Active step: 05.5, complete the interactive gameplay smoke test and its
+  public-state display. Step 06 follows it.
 - Step 05 action-size interpretation: `BasePlayer.select_action` resolves each
   pot fraction against the total pot after calling, then adds the actor's
   current street bet and call amount. Size-based targets are clamped to legal
@@ -276,24 +284,15 @@ The Step 01 MVP specification has been agreed with the user:
 
 Update these fields at the end of each implementation session:
 
-- Active step: 06 (Steps 01-05 complete; Step 05 and its architecture refinement
-  are on the existing PR #3 branch).
-- Work completed this session: caught up on `4602460` and documented the bet-size
-  ownership change and current verification state. The earlier GameRunner/player
-  architecture and its ADRs remain in place.
-- Verification evidence: before `4602460`, 67 unit tests and 2 integration tests,
-  Ruff format/lint, and Archgate (41 rules) passed. The latest refactor has not
-  been verified in this session. `tests/unittests/core/players/test_base_player.py`
-  and `tests/integration/test_player_bet_sizing.py` are currently untracked.
-- Remaining work: define and verify the RL environment and terminal reward
-  contract in Step 06, then create its pull request before starting Step 07.
-- Blockers: publication status is recorded after local verification; do not update
-  branch contents through a GitHub API instead of pushing a local commit.
-- Next action: review and track the two new sizing tests, verify the latest
-  BasePlayer/engine refactor, then define the RL environment and terminal reward
-  contract in Step 06.
-
-
-- CLI smoke test: `poker play` plays one hand with one human and five
-  `RandomPlayer` instances. Terminal input and public output live in the CLI
-  layer. A trained model, multi-hand CLI session, and learning remain pending.
+- Active step: 05.5. Steps 01-05 are complete; their changes and the initial
+  CLI smoke test are on the existing PR #3 branch.
+- Work completed: `poker play` supports one hand with a human and five random
+  players. Decision recording is separated from console output, with an
+  in-memory observer. Terminal I/O belongs to the CLI layer.
+- Verification evidence: the observer change passed 115 unit and CLI integration
+  tests, Ruff, and Archgate (42 rules) locally.
+- Remaining work: enrich the turn and hand-result display using `TableState`,
+  verify the gameplay scenarios, and complete the step's delivery. Then define
+  the RL environment and terminal reward contract in Step 06.
+- Next action: finalize the implementation plan for the public state and CLI
+  display before making the changes.

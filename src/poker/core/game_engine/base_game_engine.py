@@ -13,10 +13,16 @@ from poker.core.types.actions import Action
 from poker.core.types.legal_actions import LegalActions
 from poker.core.types.primitives import Seat
 from poker.core.types.table import PlayerObservation
+from poker.core.types.table import TableState
 
 
 class BaseGameEngine(ABC):
     """Execute one hand independently of seating and player behavior."""
+
+    @abstractmethod
+    def get_table_state(self) -> TableState:
+        """Return the public table state."""
+        ...
 
     @abstractmethod
     def start_hand(

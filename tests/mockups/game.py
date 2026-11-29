@@ -119,6 +119,11 @@ class MockGameEngine(BaseGameEngine):
             ),
         )
 
+    def get_table_state(self) -> TableState:
+        return self.get_observation(seat=Seat.UTG).public_state.model_copy(
+            update={"hand_complete": self.is_terminal}
+        )
+
     def get_stacks(self) -> tuple[Decimal, ...]:
         if self.is_terminal:
             return (

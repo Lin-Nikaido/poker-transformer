@@ -31,3 +31,8 @@ async def test_play_command_completes_hand() -> None:
     assert "Your cards:" in output
     assert "Hand result" in output
     assert "UTG" in output
+    assert "Players:" in output
+    assert "Hiro" in output
+    assert "Hand history" in output
+    assert "SB: 0.5" in output
+    assert "BB: 1" in output

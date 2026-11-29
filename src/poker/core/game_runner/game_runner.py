@@ -154,6 +154,7 @@ class GameRunner:
             raise ValueError("The hand must finish before reading its result")
         return HandResult(
             hand_id=self._hand_id,
+            table_state=self._engine.get_table_state(),
             players=tuple(
                 PlayerHandResult(
                     player_id=player.player_id,
@@ -196,4 +197,7 @@ class GameRunner:
                     decision=decision,
                     applied_action=applied_action,
                 )
-        return self.get_hand_result()
+        result = self.get_hand_result()
+        if observer is not None:
+            await observer.on_hand_end(result=result)
+        return result

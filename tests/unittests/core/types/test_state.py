@@ -35,7 +35,7 @@ def test_player_state_public_projection_hides_hand() -> None:
     assert public_state.seat == player.seat
     assert public_state.stack == player.stack
     assert type(public_state) is PublicPlayerState
-    assert not hasattr(public_state, "hand")
+    assert public_state.hand is None
     assert player.hand == hand
 
 
@@ -65,4 +65,4 @@ def test_public_game_state_revalidates_player_subclasses() -> None:
     )
 
     assert type(public_state.players[0]) is PublicPlayerState
-    assert not hasattr(public_state.players[0], "hand")
+    assert public_state.players[0].hand is None

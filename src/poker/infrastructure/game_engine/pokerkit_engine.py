@@ -12,6 +12,9 @@ from decimal import Decimal
 from pokerkit import Automation
 from pokerkit import Card as PokerKitCard
 from pokerkit import NoLimitTexasHoldem
+from pokerkit.state import BlindOrStraddlePosting
+from pokerkit.state import ChipsPushing
+from pokerkit.state import HoleCardsShowingOrMucking
 from pokerkit.state import State
 
 from poker.core.game_engine.base_game_engine import BaseGameEngine
@@ -27,6 +30,7 @@ from poker.core.types.legal_actions import LegalActions
 from poker.core.types.player import PublicPlayerState
 from poker.core.types.primitives import Seat
 from poker.core.types.primitives import Street
+from poker.core.types.table import BlindPosting
 from poker.core.types.table import PlayerObservation
 from poker.core.types.table import TableState
 
@@ -220,35 +224,81 @@ class PokerKitGameEngine(BaseGameEngine):
         return PlayerObservation(
             seat=seat,
             private_hand=Hand(cards=cards),
-            public_state=TableState(
-                street=self._street,
-                pot=Decimal(str(self._state.total_pot_amount)),
-                current_actor=self.acting_seat,
-                players=tuple(
-                    PublicPlayerState(
-                        seat=position,
-                        stack=stack,
-                        committed=Decimal(
-                            str(self._state.starting_stacks[player_index])
-                        )
-                        - stack,
-                        street_bet=Decimal(
-                            str(self._state.bets[player_index])
-                        ),
-                        is_folded=position in self._folded,
-                        is_all_in=stack == 0 and position not in self._folded,
+            public_state=self.get_table_state(),
+        )
+
+    def get_table_state(self) -> TableState:
+        """Project the public state before or after settlement."""
+        if self._state is None:
+            raise ValueError("Start a hand before reading the table")
+        payouts = [Decimal("0") for _ in SEATS]
+        shown: dict[int, tuple[PokerKitCard, ...]] = {}
+        blinds: list[BlindPosting] = []
+        for operation in self._state.operations:
+            if isinstance(operation, ChipsPushing):
+                for index, amount in enumerate(operation.amounts):
+                    payouts[index] += Decimal(str(amount))
+            elif isinstance(operation, HoleCardsShowingOrMucking):
+                shown[operation.player_index] = operation.hole_cards
+            elif isinstance(operation, BlindOrStraddlePosting):
+                blinds.append(
+                    BlindPosting(
+                        seat=SEATS[operation.player_index],
+                        amount=Decimal(str(operation.amount)),
                     )
-                    for player_index, (position, stack) in enumerate(
-                        zip(SEATS, self.get_stacks(), strict=True)
-                    )
-                ),
-                community_cards=tuple(
-                    self._convert_card(card)
-                    for board in self._state.board_cards
-                    for card in board
-                ),
-                action_history=self._history.model_copy(deep=True),
+                )
+        return TableState(
+            street=(
+                {3: Street.FLOP, 4: Street.TURN, 5: Street.RIVER}.get(
+                    sum(len(board) for board in self._state.board_cards),
+                    self._street,
+                )
+                if self.is_terminal
+                else self._street
             ),
+            pot=Decimal(str(self._state.total_pot_amount)),
+            current_actor=self.acting_seat,
+            players=tuple(
+                PublicPlayerState(
+                    seat=position,
+                    stack=stack,
+                    committed=Decimal(
+                        str(self._state.starting_stacks[player_index])
+                    )
+                    - stack
+                    + payouts[player_index],
+                    street_bet=Decimal(str(self._state.bets[player_index])),
+                    is_folded=position in self._folded,
+                    is_all_in=stack == 0 and position not in self._folded,
+                    showed=(
+                        bool(shown[player_index])
+                        if player_index in shown
+                        else None
+                    ),
+                    shown_hand=(
+                        Hand(
+                            cards=tuple(
+                                self._convert_card(card)
+                                for card in shown[player_index]
+                            )
+                        )
+                        if len(shown.get(player_index, ())) == 2
+                        else None
+                    ),
+                    payout=payouts[player_index],
+                )
+                for player_index, (position, stack) in enumerate(
+                    zip(SEATS, self.get_stacks(), strict=True)
+                )
+            ),
+            community_cards=tuple(
+                self._convert_card(card)
+                for board in self._state.board_cards
+                for card in board
+            ),
+            action_history=self._history.model_copy(deep=True),
+            hand_complete=self.is_terminal,
+            blinds=tuple(blinds),
         )
 
     @staticmethod

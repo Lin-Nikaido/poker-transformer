@@ -34,6 +34,9 @@ async def test_game_run_hand_records_only_applied_decisions_with_stable_requests
         decision.policy_trace is None for _, decision in recorder.decisions
     )
     assert game.is_terminal
+    assert recorder.results == [result]
+    assert result.table_state is not None
+    assert result.table_state.hand_complete is True
 
 
 @pytest.mark.asyncio

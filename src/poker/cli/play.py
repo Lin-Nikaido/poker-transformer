@@ -20,11 +20,60 @@ from poker.core.players.random_player import RandomPlayer
 from poker.core.types.actions import Action
 from poker.core.types.actions import ActionKind
 from poker.core.types.actions import BetSize
+from poker.core.types.cards import Card
 from poker.core.types.decisions import DecisionRequest
+from poker.core.types.primitives import Seat
+from poker.core.types.primitives import Street
+from poker.core.types.table import TableState
 from poker.infrastructure.game_engine.pokerkit_engine import PokerKitGameEngine
 
 
 app = typer.Typer(invoke_without_command=True)
+
+
+def _cards(*, cards: tuple[Card, ...]) -> str:
+    return (
+        "["
+        + ", ".join(f"{card.rank.value}{card.suit.value[0]}" for card in cards)
+        + "]"
+    )
+
+
+def _board(*, cards: tuple[Card, ...]) -> str:
+    if not cards:
+        return "[]"
+    groups = (cards[:3], cards[3:4], cards[4:5])
+    return " ".join(_cards(cards=group) for group in groups if group)
+
+
+def _history(
+    *,
+    state: TableState,
+    human_seat: Seat,
+) -> str:
+    lines = []
+    for street in Street:
+        entries = getattr(state.action_history, street.value)
+        if street is not Street.PREFLOP and not entries:
+            continue
+        lines.append(f"=== {street.value} ===")
+        if street is Street.PREFLOP:
+            lines.extend(
+                f"{blind.seat.value}: {blind.amount}" for blind in state.blinds
+            )
+        for entry in entries:
+            name = (
+                f"{entry.actor.value}(Hiro)"
+                if entry.actor == human_seat
+                else entry.actor.value
+            )
+            amount = (
+                f" {entry.action.amount}"
+                if entry.action.amount is not None
+                else ""
+            )
+            lines.append(f"{name}: {entry.action.kind.value}{amount}")
+    return "\n".join(lines)
 
 
 class ConsoleActionSource(BaseActionSource):
@@ -38,26 +87,40 @@ class ConsoleActionSource(BaseActionSource):
         """Prompt until a legal action is supplied."""
         observation = request.observation
         state = observation.public_state
-        cards = ", ".join(
-            f"{card.rank.value} of {card.suit.value}"
-            for card in observation.private_hand.cards
-        )
-        board = (
-            ", ".join(
-                f"{card.rank.value} of {card.suit.value}"
-                for card in state.community_cards
-            )
-            or "none"
-        )
-        stacks = ", ".join(
-            f"{player.seat.value}: {player.stack}" for player in state.players
+        cards = _cards(cards=observation.private_hand.cards)
+        board = _board(cards=state.community_cards)
+        width = max(len(str(player.stack)) for player in state.players)
+        stacks = "\n".join(
+            f"  {player.seat.value:<3}: {player.stack!s:>{width}}"
+            + ("  Hiro" if player.seat == observation.seat else "")
+            for player in state.players
         )
         legal = ", ".join(
             kind.value for kind in request.legal_actions.action_kinds
         )
+        actor = next(
+            player
+            for player in state.players
+            if player.seat == observation.seat
+        )
+        to_call = min(
+            actor.stack,
+            max(player.street_bet for player in state.players)
+            - actor.street_bet,
+        )
+        bounds = request.legal_actions
+        if ActionKind.CALL in bounds.action_kinds:
+            legal = legal.replace("c", f"c({to_call})")
+        if bounds.minimum_bet_or_raise_to is not None:
+            for kind in (ActionKind.BET, ActionKind.RAISE):
+                if kind in bounds.action_kinds:
+                    legal = legal.replace(
+                        kind.value,
+                        f"{kind.value}({bounds.minimum_bet_or_raise_to} to {bounds.maximum_bet_or_raise_to})",
+                    )
         await asyncio.to_thread(
             print,
-            f"\nYour cards: {cards}\nStreet: {state.street.value} | Board: {board} | Pot: {state.pot}\nStacks: {stacks}\nActions: {legal} (f=fold, x=check, c=call, b=bet, r=raise)",
+            f"\nStreet: {state.street.value}\nPlayers:\n{stacks}\n\nPot: {state.pot}\nBoard: {board}\n\nActions:\n{_history(state=state, human_seat=observation.seat)}\n{observation.seat.value}(Hiro): ?\n\nYour cards: {cards}\nLegal actions: {legal}",
         )
         while True:
             raw = (
@@ -86,18 +149,44 @@ class ConsoleActionSource(BaseActionSource):
 
 async def _play() -> None:
     game = GameRunner(engine=PokerKitGameEngine())
-    game.seat_player(
-        player=HumanPlayer(action_source=ConsoleActionSource()), table_seat=0
-    )
+    human = HumanPlayer(action_source=ConsoleActionSource())
+    game.seat_player(player=human, table_seat=0)
     for seat in range(1, 6):
         game.seat_player(player=RandomPlayer(), table_seat=seat)
     result = await play_usecase(game_runner=game)
-    await asyncio.to_thread(print, "\nHand result")
-    for player in result.players:
-        await asyncio.to_thread(
-            print,
-            f"{player.seat.value}: {player.final_stack} ({player.net_profit:+})",
+    state = result.table_state
+    human_seat = next(
+        player.seat
+        for player in result.players
+        if player.player_id == human.player_id
+    )
+    lines = [
+        "\n=== Hand result ===",
+        f"Board: {_board(cards=state.community_cards)}",
+    ]
+    for player in state.players:
+        name = (
+            f"{player.seat.value}(Hiro)"
+            if player.seat == human_seat
+            else player.seat.value
         )
+        cards = (
+            _cards(cards=player.hand.cards)
+            if player.hand
+            else (
+                "[muck]"
+                if player.showed is False or player.is_folded
+                else "[not shown]"
+            )
+        )
+        winnings = f" Win pot ({player.payout})" if player.payout else ""
+        lines.append(
+            f"{'*' if player.payout else ' '} {name}: {cards}{winnings}"
+        )
+    lines.append(
+        f"\nHand history\n{_history(state=state, human_seat=human_seat)}"
+    )
+    await asyncio.to_thread(print, "\n".join(lines))
 
 
 @app.callback()

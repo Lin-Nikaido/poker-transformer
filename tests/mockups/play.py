@@ -21,6 +21,7 @@ from poker.core.types.actions import Action
 from poker.core.types.actions import ActionKind
 from poker.core.types.decisions import DecisionRequest
 from poker.core.types.decisions import PlayerDecision
+from poker.core.types.game import HandResult
 
 
 @pytest.fixture
@@ -58,6 +59,14 @@ class FoldModel(nn.Module):
 class Recorder(BaseGameObserver):
     def __init__(self) -> None:
         self.decisions: list[tuple[DecisionRequest, PlayerDecision]] = []
+        self.results: list[HandResult] = []
+
+    async def on_hand_end(
+        self,
+        *,
+        result: HandResult,
+    ) -> None:
+        self.results.append(result)
 
     async def on_decision(
         self,

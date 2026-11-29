@@ -14,6 +14,7 @@ from poker.core.ports.game_observer import BaseGameObserver
 from poker.core.types.actions import Action
 from poker.core.types.decisions import DecisionRequest
 from poker.core.types.decisions import PlayerDecision
+from poker.core.types.game import HandResult
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -30,6 +31,20 @@ class InMemoryObserver(BaseGameObserver):
 
     def __init__(self) -> None:
         self._records: list[DecisionRecord] = []
+        self._hand_results: list[HandResult] = []
+
+    @property
+    def hand_results(self) -> tuple[HandResult, ...]:
+        """Return the recorded completed hands."""
+        return tuple(self._hand_results)
+
+    async def on_hand_end(
+        self,
+        *,
+        result: HandResult,
+    ) -> None:
+        """Store a snapshot of the completed hand."""
+        self._hand_results.append(result.model_copy(deep=True))
 
     @property
     def records(self) -> tuple[DecisionRecord, ...]:

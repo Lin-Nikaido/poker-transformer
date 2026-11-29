@@ -115,13 +115,18 @@ def test_fold_ends_hand_when_one_player_remains() -> None:
     assert hand._state.stacks[5] == Decimal("100.5")
     assert sum(hand._state.stacks) == Decimal("600")
 
+    state = hand.get_table_state()
+    assert state.hand_complete is True
+    assert len(state.community_cards) == 0
+    assert all(player.hand is None for player in state.players)
+    assert state.players[5].payout == Decimal("0.5")
+    assert len(state.blinds) == 2
+
 
 def test_observations_hide_other_hands_and_do_not_mutate_with_play() -> None:
     engine = _create_hand()
     first = engine.get_observation(seat=Seat.UTG)
-    assert all(
-        not hasattr(player, "hand") for player in first.public_state.players
-    )
+    assert all(player.hand is None for player in first.public_state.players)
     assert len(first.private_hand.cards) == 2
     assert first.public_state.players[4].committed == Decimal("0.5")
     assert first.public_state.players[5].committed == Decimal("1")
@@ -305,6 +310,12 @@ def test_showdown_awards_best_hand_and_preserves_all_chips() -> None:
 
     assert hand._state.stacks[0] == Decimal("105")
     assert sum(hand._state.stacks) == Decimal("600")
+    state = hand.get_table_state()
+    assert state.hand_complete is True
+    assert len(state.community_cards) == 5
+    assert state.players[0].hand is not None
+    assert state.players[0].payout == Decimal("6")
+    assert sum(player.payout for player in state.players) == Decimal("6")
 
 
 def test_main_and_side_pots_are_paid_to_eligible_winners() -> None:
@@ -346,3 +357,7 @@ def test_main_and_side_pots_are_paid_to_eligible_winners() -> None:
     assert hand._state.stacks[1] == Decimal("60")
     assert hand._state.stacks[2] == Decimal("50")
     assert sum(hand._state.stacks) == Decimal("470")
+    state = hand.get_table_state()
+    assert state.players[0].payout == Decimal("61.5")
+    assert state.players[1].payout == Decimal("60")
+    assert all(player.hand is None for player in state.players[3:])

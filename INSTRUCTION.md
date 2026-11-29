@@ -57,9 +57,11 @@ The Step 01 MVP specification has been agreed with the user:
 - Planned CLI names are `learn` and `play`. Complete play uses one human and five
   model players; a random baseline is a pre-training smoke test.
 - The first hand preserves the explicit seat order. Later hands rotate and carry
-  stacks. When a player has no chips, the CLI requests a buy-in for that player;
-  declining or submitting an empty response ends the session. Training and
-  evaluation create fresh 100 BB hands at their own episode boundary.
+  stacks. When a player has no chips, the CLI offers a buy-in, sit-out, or exit.
+  After a sit-out, two to six players continue with a dead button where necessary;
+  heads-up, the button posts the small blind and the big blind alternates. An
+  empty response exits, as does leaving fewer than two seated players. Training
+  and evaluation create fresh 100 BB hands at their own episode boundary.
 - See ARCH-013 for implemented contracts versus pending learning/CLI work.
 
 ## Implementation Session Workflow
@@ -109,13 +111,14 @@ The Step 01 MVP specification has been agreed with the user:
   Test betting, raising, all-ins, hand ranking, payouts, and chip conservation
   under the agreed rules, including edge cases. Dependencies: 04.
 
-- [ ] **05.5. Verify interactive gameplay against random players.**
+- [x] **05.5. Verify interactive gameplay against random players.**
   Provide a local CLI smoke test for one human and five `RandomPlayer` instances
   across consecutive hands with seat rotation and carried stacks.
   Display public table state, legal actions, the player's hand, and the final
   board, results, and hand history. Use `TableState` as the public information
   contract and preserve private cards. Verify gameplay and terminal output for
-  fold and showdown cases. Dependencies: 05.
+  fold and showdown cases. Support buy-ins and sit-outs between hands, dead
+  buttons, and play with two to six players. Dependencies: 05.
 
 - [ ] **06. Define the RL environment and reward contract.**
   Expose reset, player observations, legal actions, transitions, rewards, and
@@ -149,11 +152,9 @@ The Step 01 MVP specification has been agreed with the user:
   Dependencies: 05, 08.
 
 - [ ] **10. Add interactive play CLI against a random policy.**
-  Allow a person to play a hand from the CLI against an opponent that randomly
-  selects from its legal actions. Use this as a pre-training gameplay smoke test
-  after the game rules and policy interface are available. Keep the opponent
-  behind a policy interface so a constructed or trained model can be selected
-  later. Dependencies: 05, 09.
+  The pre-training CLI smoke test against random players was delivered in Step
+  05.5. Complete the policy interface needed to select a constructed or trained
+  model as an opponent. Dependencies: 05, 09.
 
 - [ ] **11. Implement RL updates, self-play opponents, and checkpoints.**
   Connect self-play collection to the Transformer and implement the selected
@@ -207,11 +208,11 @@ The Step 01 MVP specification has been agreed with the user:
     rule-based, and frozen-policy opponents, and a target of positive mean
     profit with a 95% confidence interval above zero over at least 20,000
     hands against the fixed rule-based opponent, repeated across seeds.
-- Implementation steps completed: 01, 02, 03, 04, and 05. Step 05 is in
+- Implementation steps completed: 01, 02, 03, 04, 05, and 05.5. Steps 05 and
+  05.5 are in
   PR [#3](https://github.com/Lin-Nikaido/poker-transformer/pull/3) from
   `feat/step-05-mvp-game-rules`.
-- Active step: 05.5, complete the interactive gameplay smoke test and its
-  public-state display. Step 06 follows it.
+- Next step: 06, define the RL environment and terminal reward contract.
 - Step 05 action-size interpretation: `BasePlayer.select_action` resolves each
   pot fraction against the total pot after calling, then adds the actor's
   current street bet and call amount. Size-based targets are clamped to legal
@@ -282,19 +283,26 @@ The Step 01 MVP specification has been agreed with the user:
   index after target resolution. ADR-012, ADR-013, `docs/ARCHITECTURE.md`, and
   `.rulesync/rules/architecture.md` record this ownership.
 
+- Step 05.5 completed (`09e885f`): `poker play` runs consecutive hands against
+  weighted random players. The CLI displays public table state, legal actions,
+  final results, and hand history without exposing opponents' private cards.
+  `GameRunner` manages physical seating, buy-ins, sit-outs, and dead-button
+  blind rotation for two to six players. Decision and hand results are recorded
+  by the in-memory observer. NumPy is installed and locked for PyTorch.
+- Step 05.5 verification: 179 unit and integration tests passed locally, Ruff
+  passed, and Archgate passed all 42 rules. Integration tests cover CLI gameplay,
+  private-card visibility, successive hands, sit-outs, and heads-up blind and
+  action order. PR #3 contains the implementation.
+
 ## Session Handoff
 
 Update these fields at the end of each implementation session:
 
-- Active step: 05.5. Steps 01-05 are complete; their changes and the initial
-  CLI smoke test are on the existing PR #3 branch.
-- Work completed: `poker play` supports consecutive hands with a human and five random
-  players. Decision recording is separated from console output, with an
-  in-memory observer. Terminal I/O belongs to the CLI layer.
-- Verification evidence: the observer change passed 115 unit and CLI integration
-  tests, Ruff, and Archgate (42 rules) locally.
-- Remaining work: enrich the turn and hand-result display using `TableState`,
-  verify the gameplay scenarios, and complete the step's delivery. Then define
-  the RL environment and terminal reward contract in Step 06.
-- Next action: finalize the implementation plan for the public state and CLI
-  display before making the changes.
+- Next step: 06. Steps 01-05.5 are complete; Steps 05 and 05.5 are on PR #3.
+- Work completed: CLI gameplay, public-state display, consecutive hands, buy-ins,
+  sit-outs, dead-button rotation, and in-memory game observation.
+- Verification evidence: 179 unit and integration tests, Ruff, and all 42
+  Archgate rules passed locally.
+- Remaining work: define and verify the RL environment and terminal reward
+  contract, then implement experience collection and model inputs.
+- Next action: inspect the existing game and observer contracts and plan Step 06.

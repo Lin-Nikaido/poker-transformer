@@ -17,7 +17,7 @@ from poker.core.types.decisions import PlayerDecision
 
 
 class BaseGameObserver(ABC):
-    """Observe decisions independently of rules and player implementations."""
+    """Receive player-local decision records for uses such as training."""
 
     @abstractmethod
     async def on_decision(
@@ -27,5 +27,5 @@ class BaseGameObserver(ABC):
         decision: PlayerDecision,
         applied_action: Action,
     ) -> None:
-        """Record one applied decision and its private, player-local context."""
+        """Record the decision context, selected action, and applied action."""
         ...

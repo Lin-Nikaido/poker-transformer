@@ -17,12 +17,10 @@ from poker.core.actions.action_source import BaseActionSource
 from poker.core.game_runner.game_runner import GameRunner
 from poker.core.players.human_player import HumanPlayer
 from poker.core.players.random_player import RandomPlayer
-from poker.core.ports.game_observer import BaseGameObserver
 from poker.core.types.actions import Action
 from poker.core.types.actions import ActionKind
 from poker.core.types.actions import BetSize
 from poker.core.types.decisions import DecisionRequest
-from poker.core.types.decisions import PlayerDecision
 from poker.infrastructure.game_engine.pokerkit_engine import PokerKitGameEngine
 
 
@@ -86,29 +84,6 @@ class ConsoleActionSource(BaseActionSource):
                 )
 
 
-class ConsoleObserver(BaseGameObserver):
-    """Display public decisions without exposing private observations."""
-
-    async def on_decision(
-        self,
-        *,
-        request: DecisionRequest,
-        decision: PlayerDecision,
-        applied_action: Action,
-    ) -> None:
-        """Print the applied public action."""
-        del decision
-        amount = (
-            f" to {applied_action.amount}"
-            if applied_action.amount is not None
-            else ""
-        )
-        await asyncio.to_thread(
-            print,
-            f"{request.observation.seat.value}: {applied_action.kind.value}{amount}",
-        )
-
-
 async def _play() -> None:
     game = GameRunner(engine=PokerKitGameEngine())
     game.seat_player(
@@ -116,7 +91,7 @@ async def _play() -> None:
     )
     for seat in range(1, 6):
         game.seat_player(player=RandomPlayer(), table_seat=seat)
-    result = await play_usecase(game_runner=game, observer=ConsoleObserver())
+    result = await play_usecase(game_runner=game)
     await asyncio.to_thread(print, "\nHand result")
     for player in result.players:
         await asyncio.to_thread(

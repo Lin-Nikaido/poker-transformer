@@ -22,7 +22,7 @@ tests/
 
 | Layer | Owns | May depend on |
 | --- | --- | --- |
-| `cli/` | Parse command-line input, call an application use case, render output | `application/`, `config/` |
+| `cli/` | Parse terminal input, compose dependencies, call use cases, and render output | `application/`, `core/`, `infrastructure/`, `config/` |
 | `application/` | Function-only use cases connecting Core methods and injected I/O ports | `core/` and injected ports |
 | `core/` | Game lifecycle, players, observations, legal actions, model computation, learning state and algorithms, and port definitions | Standard library and domain-level dependencies, including PyTorch |
 | `infrastructure/` | Concrete game engine, storage, external service, and file adapters | `core/` |
@@ -60,8 +60,11 @@ generator per player. Its encoder is injected and is shared with future training
 Action selection applies a legal mask to 15 logits and preserves sampling metadata.
 `GameRunner.run_hand()` drives both player kinds and owns the sequential hand
 lifecycle. `play_usecase` is a thin asynchronous function that delegates to this method.
-Optional observers can record private player-local decisions but must not render
-those records as public game output.
+`TableState` is the shared contract for public table information and CLI
+rendering. `PlayerObservation` combines it with the acting player's private hand.
+`BaseGameObserver` records each applied decision for uses such as training. Its
+record contains the decision request, selected decision including any policy
+trace, and applied action. Player-local records are not public game output.
 
 ## Training ownership and remaining work
 
@@ -82,8 +85,9 @@ exercise that combination against PokerKit without an interactive terminal.
 
 ## I/O and async boundary
 
-All external I/O is owned by `infrastructure/` and exposed through injected
-interfaces. Database, network, and asynchronous file operations use `async def`
+Terminal input and output belong to `cli/`; other external I/O belongs to
+`infrastructure/` and is exposed through injected interfaces. Database, network,
+and asynchronous file operations use `async def`
 and are awaited by application use cases. Do not call `asyncio.run()` from an
 async request path. CPU-bound PyTorch inference and training are synchronous
 computation; keep them out of async I/O adapters and use an explicit worker

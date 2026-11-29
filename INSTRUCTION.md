@@ -109,7 +109,8 @@ The Step 01 MVP specification has been agreed with the user:
   under the agreed rules, including edge cases. Dependencies: 04.
 
 - [ ] **05.5. Verify interactive gameplay against random players.**
-  Provide a local CLI smoke test for one human and five `RandomPlayer` instances.
+  Provide a local CLI smoke test for one human and five `RandomPlayer` instances
+  across consecutive hands with seat rotation and carried stacks.
   Display public table state, legal actions, the player's hand, and the final
   board, results, and hand history. Use `TableState` as the public information
   contract and preserve private cards. Verify gameplay and terminal output for
@@ -286,7 +287,7 @@ Update these fields at the end of each implementation session:
 
 - Active step: 05.5. Steps 01-05 are complete; their changes and the initial
   CLI smoke test are on the existing PR #3 branch.
-- Work completed: `poker play` supports one hand with a human and five random
+- Work completed: `poker play` supports consecutive hands with a human and five random
   players. Decision recording is separated from console output, with an
   in-memory observer. Terminal I/O belongs to the CLI layer.
 - Verification evidence: the observer change passed 115 unit and CLI integration

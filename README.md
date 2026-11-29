@@ -18,13 +18,14 @@ implementation roadmap, [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for layer
 ownership, and [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) for development
 checks.
 
-## Play a hand
+## Play a session
 
 ```powershell
 uv run poker play
 ```
 
-Play one hand against five random players. Enter `f` to fold, `x` to check,
+Play against five random players. After each hand, press Enter to continue or
+`q` to quit. The session also ends when a player has no chips. Enter `f` to fold, `x` to check,
 `c` to call, or `b` / `r` followed by a pot fraction to bet / raise, for
 example `r 0.5`. The available fractions are `0.2`, `0.5`, `0.8`, `1.0`,
 `1.5`, and `2.0`. The displayed action list depends on the current game state.

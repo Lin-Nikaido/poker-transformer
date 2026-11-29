@@ -24,7 +24,7 @@ async def test_play_command_completes_hand() -> None:
         stderr=asyncio.subprocess.PIPE,
     )
     stdout, stderr = await asyncio.wait_for(
-        process.communicate(b"f\n"), timeout=60
+        process.communicate(b"f\nq\n"), timeout=60
     )
     output = stdout.decode()
     assert process.returncode == 0, stderr.decode()

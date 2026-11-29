@@ -6,7 +6,7 @@
 #
 # For internal use only.
 # developer team.
-"""Play a hand against random players."""
+"""Play a session against random players."""
 
 import asyncio
 
@@ -22,6 +22,7 @@ from poker.core.types.actions import ActionKind
 from poker.core.types.actions import BetSize
 from poker.core.types.cards import Card
 from poker.core.types.decisions import DecisionRequest
+from poker.core.types.game import HandResult
 from poker.core.types.primitives import Seat
 from poker.core.types.primitives import Street
 from poker.core.types.table import TableState
@@ -147,13 +148,11 @@ class ConsoleActionSource(BaseActionSource):
                 )
 
 
-async def _play() -> None:
-    game = GameRunner(engine=PokerKitGameEngine())
-    human = HumanPlayer(action_source=ConsoleActionSource())
-    game.seat_player(player=human, table_seat=0)
-    for seat in range(1, 6):
-        game.seat_player(player=RandomPlayer(), table_seat=seat)
-    result = await play_usecase(game_runner=game)
+async def _show_result(
+    *,
+    result: HandResult,
+    human: HumanPlayer,
+) -> None:
     state = result.table_state
     human_seat = next(
         player.seat
@@ -189,7 +188,36 @@ async def _play() -> None:
     await asyncio.to_thread(print, "\n".join(lines))
 
 
+async def _play() -> None:
+    game = GameRunner(engine=PokerKitGameEngine())
+    human = HumanPlayer(action_source=ConsoleActionSource())
+    game.seat_player(player=human, table_seat=0)
+    for seat in range(1, 6):
+        game.seat_player(player=RandomPlayer(), table_seat=seat)
+    while True:
+        result = await play_usecase(game_runner=game)
+        await _show_result(result=result, human=human)
+        if any(player.final_stack == 0 for player in result.players):
+            await asyncio.to_thread(
+                print, "Session ended: a player has no chips."
+            )
+            return
+        while True:
+            answer = (
+                (await asyncio.to_thread(input, "Next hand? [Enter/q]: "))
+                .strip()
+                .lower()
+            )
+            if answer in ("", "q"):
+                break
+            await asyncio.to_thread(
+                print, "Press Enter to continue or q to quit."
+            )
+        if answer == "q":
+            return
+
+
 @app.callback()
 def play() -> None:
-    """Play one hand against five random players."""
+    """Play against five random players."""
     asyncio.run(_play())

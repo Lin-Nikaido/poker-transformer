@@ -77,7 +77,7 @@ epoch. Application functions handle checkpoint I/O and reporting via injected
 ports. These components, the actual encoder/Transformer/value head, terminal RL
 rewards, checkpoint handling, the `learn` CLI, and trained-model play are still roadmap work.
 
-The `poker play` CLI supports one human against five random players for one hand.
+The `poker play` CLI supports one human against five random players across hands.
 
 The completed gameplay foundation also supports one HumanPlayer and five
 ModelPlayer objects with injected input and encoder adapters. Integration tests

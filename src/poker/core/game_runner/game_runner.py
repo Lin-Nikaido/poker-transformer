@@ -37,6 +37,7 @@ class GameRunner:
         self._starting_stacks: tuple[Decimal, ...] = ()
         self._hand_id: UUID | None = None
         self._revision = 0
+        self._buy_ins: dict[UUID, Decimal] = {}
 
     def seat_player(
         self,
@@ -64,6 +65,23 @@ class GameRunner:
         """Return whether the current hand has completed."""
         return self._hand_id is not None and self._engine.is_terminal
 
+    def buy_in(
+        self,
+        *,
+        player_id: UUID,
+        amount: Decimal,
+    ) -> None:
+        """Add chips for a seated player between hands."""
+        if not self.is_terminal:
+            raise ValueError("Buy-ins are only allowed after a hand")
+        if player_id not in self._stacks:
+            raise ValueError("The player is not seated")
+        if not amount.is_finite() or amount <= 0:
+            raise ValueError("Buy-in must be finite and positive")
+        self._buy_ins[player_id] = (
+            self._buy_ins.get(player_id, Decimal(0)) + amount
+        )
+
     def start_hand(self) -> None:
         """Preserve initial positions, then rotate and carry settled stacks."""
         if len(self._players) != 6:
@@ -80,6 +98,8 @@ class GameRunner:
                 strict=True,
             ):
                 stacks[player.player_id] = stack
+            for player_id, amount in self._buy_ins.items():
+                stacks[player_id] += amount
             players = (*self._position_players[1:], self._position_players[0])
         else:
             players = tuple(self._players[index] for index in range(6))
@@ -90,6 +110,7 @@ class GameRunner:
             )
         hand_id = uuid4()
         self._engine.start_hand(starting_stacks=starting_stacks)
+        self._buy_ins.clear()
         self._stacks = stacks
         self._position_players = players
         self._starting_stacks = starting_stacks

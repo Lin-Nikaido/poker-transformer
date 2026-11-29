@@ -72,8 +72,10 @@ commitments, not implemented PPO functionality in this change.
 
 The initial hand preserves explicitly assigned positions. Subsequent hands rotate
 positions and carry settled stacks by PlayerId. Table seats are physical indices;
-Seat represents UTG/MP/CO/BTN/SB/BB positions. A six-player session stops when a
-player has no chips. Learning will create fresh 100 BB hands rather than making
+Seat represents UTG/MP/CO/BTN/SB/BB positions. Between hands, GameRunner accepts
+buy-ins by player identity. The CLI requests a buy-in for each player without
+chips and ends the session if a buy-in is declined. Learning will create fresh
+100 BB hands rather than making
 automatic replenishment a universal GameRunner rule.
 
 The current ModelPlayer adapter expects a one-dimensional Tensor with 15 logits:

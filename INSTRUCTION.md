@@ -57,8 +57,9 @@ The Step 01 MVP specification has been agreed with the user:
 - Planned CLI names are `learn` and `play`. Complete play uses one human and five
   model players; a random baseline is a pre-training smoke test.
 - The first hand preserves the explicit seat order. Later hands rotate and carry
-  stacks. The six-player play session stops when a player has no chips. Training
-  and evaluation create fresh 100 BB hands at their own episode boundary.
+  stacks. When a player has no chips, the CLI requests a buy-in for that player;
+  declining or submitting an empty response ends the session. Training and
+  evaluation create fresh 100 BB hands at their own episode boundary.
 - See ARCH-013 for implemented contracts versus pending learning/CLI work.
 
 ## Implementation Session Workflow

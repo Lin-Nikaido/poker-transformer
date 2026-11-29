@@ -9,6 +9,8 @@
 """Play a session against random players."""
 
 import asyncio
+from decimal import Decimal
+from decimal import InvalidOperation
 
 import typer
 
@@ -30,6 +32,10 @@ from poker.infrastructure.game_engine.pokerkit_engine import PokerKitGameEngine
 
 
 app = typer.Typer(invoke_without_command=True)
+
+
+class QuitGameError(Exception):
+    """End the interactive session."""
 
 
 def _cards(*, cards: tuple[Card, ...]) -> str:
@@ -125,12 +131,18 @@ class ConsoleActionSource(BaseActionSource):
         )
         while True:
             raw = (
-                (await asyncio.to_thread(input, "Action (e.g. r 0.5): "))
+                (
+                    await asyncio.to_thread(
+                        input, "Action (e.g. r 0.5, q to quit): "
+                    )
+                )
                 .strip()
                 .lower()
                 .split()
             )
             try:
+                if raw == ["q"]:
+                    raise QuitGameError
                 kind = ActionKind(raw[0])
                 if kind not in request.legal_actions.action_kinds:
                     raise ValueError("Action is not legal")
@@ -188,6 +200,28 @@ async def _show_result(
     await asyncio.to_thread(print, "\n".join(lines))
 
 
+async def _read_buy_in() -> Decimal | None:
+    while True:
+        answer = (
+            (
+                await asyncio.to_thread(
+                    input, "Buy-in? [n / amount] (default: quit): "
+                )
+            )
+            .strip()
+            .lower()
+        )
+        if answer in ("", "n", "q"):
+            return None
+        try:
+            amount = Decimal(answer)
+            if amount.is_finite() and amount > 0:
+                return amount
+        except InvalidOperation:
+            pass
+        await asyncio.to_thread(print, "Enter a positive amount or n to quit.")
+
+
 async def _play() -> None:
     game = GameRunner(engine=PokerKitGameEngine())
     human = HumanPlayer(action_source=ConsoleActionSource())
@@ -197,27 +231,25 @@ async def _play() -> None:
     while True:
         result = await play_usecase(game_runner=game)
         await _show_result(result=result, human=human)
-        if any(player.final_stack == 0 for player in result.players):
-            await asyncio.to_thread(
-                print, "Session ended: a player has no chips."
+        for player in result.players:
+            if player.final_stack != 0:
+                continue
+            name = (
+                f"{player.seat.value}(Hiro)"
+                if player.player_id == human.player_id
+                else player.seat.value
             )
-            return
-        while True:
-            answer = (
-                (await asyncio.to_thread(input, "Next hand? [Enter/q]: "))
-                .strip()
-                .lower()
-            )
-            if answer in ("", "q"):
-                break
-            await asyncio.to_thread(
-                print, "Press Enter to continue or q to quit."
-            )
-        if answer == "q":
-            return
+            await asyncio.to_thread(print, f"{name} has no chips.")
+            amount = await _read_buy_in()
+            if amount is None:
+                return
+            game.buy_in(player_id=player.player_id, amount=amount)
 
 
 @app.callback()
 def play() -> None:
     """Play against five random players."""
-    asyncio.run(_play())
+    try:
+        asyncio.run(_play())
+    except (KeyboardInterrupt, QuitGameError, EOFError):
+        typer.echo("\nSession ended.")

@@ -98,6 +98,22 @@ def test_next_hand_rotates_players_and_carries_profit_by_identity(
     assert result.players[5].seat is Seat.BB
 
 
+def test_buy_in_is_applied_to_player_after_rotation(
+    mock_game_engine: MockGameEngine,
+) -> None:
+    game = make_game(engine=mock_game_engine)
+    with pytest.raises(ValueError, match="after a hand"):
+        game.buy_in(player_id=mock_uuid(0), amount=Decimal("100"))
+    game.start_hand()
+    finish_hand(game=game)
+    with pytest.raises(ValueError, match="positive"):
+        game.buy_in(player_id=mock_uuid(0), amount=Decimal("-1"))
+    game.buy_in(player_id=mock_uuid(0), amount=Decimal("100"))
+    game.start_hand()
+    assert mock_game_engine.starts[-1][-1] == Decimal("200")
+    assert game.get_player(seat=Seat.BB).player_id == mock_uuid(0)
+
+
 def test_rejects_duplicate_seats_and_identities_without_changing_roster(
     mock_game_engine: MockGameEngine,
 ) -> None:

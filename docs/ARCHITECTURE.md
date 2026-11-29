@@ -72,9 +72,11 @@ The planned `poker learn` command calls a function-only `learn_usecase`. Core
 are random, and later opponents use a distinct frozen copy from the previous
 epoch. Application functions handle checkpoint I/O and reporting via injected
 ports. These components, the actual encoder/Transformer/value head, terminal RL
-rewards, checkpoint handling, and the `learn`/`play` CLI are still roadmap work.
+rewards, checkpoint handling, the `learn` CLI, and trained-model play are still roadmap work.
 
-The completed gameplay foundation already supports one HumanPlayer and five
+The `poker play` CLI supports one human against five random players for one hand.
+
+The completed gameplay foundation also supports one HumanPlayer and five
 ModelPlayer objects with injected input and encoder adapters. Integration tests
 exercise that combination against PokerKit without an interactive terminal.
 
@@ -103,5 +105,3 @@ Cross-boundary tests belong under `tests/integration/`. See
 | --- | --- |
 | [ARCH-012](adrs/ARCH-012-pokerkit-game-engine.md) | Keep seating, hand lifecycle, and bet sizing in the core game contract; adapt PokerKit in infrastructure. |
 | [ARCH-013](adrs/ARCH-013-game-player-and-training-ownership.md) | Keep GameRunner, players, and learning state in Core; directly hold models in ModelPlayer and expose function-only application use cases. |
-
-

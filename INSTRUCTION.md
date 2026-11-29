@@ -293,3 +293,7 @@ Update these fields at the end of each implementation session:
   BasePlayer/engine refactor, then define the RL environment and terminal reward
   contract in Step 06.
 
+
+- CLI smoke test: `poker play` plays one hand with one human and five
+  `RandomPlayer` instances. Terminal input and public output live in the CLI
+  layer. A trained model, multi-hand CLI session, and learning remain pending.

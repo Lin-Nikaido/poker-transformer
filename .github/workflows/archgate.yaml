@@ -35,3 +35,6 @@ jobs:
 
       - name: Run archgate check
         run: archgate check
+
+      - name: Run architecture rule unit tests
+        run: node --test tests/unittests/archgate/test_rules.mjs

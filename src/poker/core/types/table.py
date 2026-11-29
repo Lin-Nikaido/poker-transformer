@@ -41,14 +41,7 @@ class TableState(BaseModel):
     street: Street
     pot: ChipAmount
     current_actor: Seat | None
-    players: tuple[
-        PublicPlayerState,
-        PublicPlayerState,
-        PublicPlayerState,
-        PublicPlayerState,
-        PublicPlayerState,
-        PublicPlayerState,
-    ]
+    players: tuple[PublicPlayerState, ...] = Field(min_length=2, max_length=6)
     community_cards: tuple[Card, ...] = Field(max_length=5)
     action_history: ActionHistory
     hand_complete: bool = False

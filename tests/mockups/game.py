@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+from collections import deque
 from decimal import Decimal
 from uuid import UUID
 
@@ -27,6 +28,7 @@ from poker.core.types.cards import Hand
 from poker.core.types.cards import Suit
 from poker.core.types.decisions import DecisionRequest
 from poker.core.types.decisions import PlayerDecision
+from poker.core.types.game import HandLayout
 from poker.core.types.legal_actions import LegalActions
 from poker.core.types.player import PublicPlayerState
 from poker.core.types.primitives import Seat
@@ -63,6 +65,30 @@ class ScriptedPlayer(BasePlayer):
         return PlayerDecision(action=Action(kind=ActionKind.FOLD))
 
 
+class MockPlayer(BasePlayer):
+    """Select explicitly supplied actions in order."""
+
+    def __init__(
+        self,
+        *,
+        actions: list[Action],
+    ) -> None:
+        super().__init__()
+        self._actions = deque(actions)
+
+    async def _select_action_impl(
+        self,
+        *,
+        request: DecisionRequest,
+    ) -> PlayerDecision:
+        if not self._actions:
+            raise ValueError("No scripted action remains")
+        action = self._actions.popleft()
+        if action.kind not in request.legal_actions.action_kinds:
+            raise ValueError(f"Scripted action {action.kind} is not legal")
+        return PlayerDecision(action=action)
+
+
 class MockGameEngine(BaseGameEngine):
     def __init__(self) -> None:
         self.starts: list[tuple[Decimal, ...]] = []
@@ -72,7 +98,10 @@ class MockGameEngine(BaseGameEngine):
         self,
         *,
         starting_stacks: tuple[Decimal, ...],
+        layout: HandLayout | None = None,
     ) -> None:
+        if layout is not None:
+            raise ValueError("MockGameEngine only supports six-player hands")
         self.starts.append(starting_stacks)
         self.actions = []
 

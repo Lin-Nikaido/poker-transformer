@@ -12,7 +12,7 @@ files:
 ## Context
 
 Test implementation details can undermine the layer boundaries defined by
-ARCH-004. In particular, replacing integration collaborators, creating
+ARCH-004. In particular, replacing the components under integration test, creating
 expensive fixtures repeatedly, or allowing real outbound HTTP calls makes the
 test suite misleading or nondeterministic.
 
@@ -34,10 +34,25 @@ the complete mock placement policy.
 
 ### 2. Integration Collaborators
 
-Integration tests must not use `@patch` or `monkeypatch.setattr()` to replace
-services, agents, stores, or I/O collaborators. FastAPI dependency overrides
-and environment configuration through `monkeypatch.setenv()` or
-`monkeypatch.setitem()` are allowed.
+Group integration tests under `tests/integration/` by the entry point being
+exercised: CLI tests in `cli/`, player tests in `player/`, and game runner
+tests in `game_runner/`. Tests for development tooling may use their own
+directory, such as `archgate/`.
+
+Review the directory of each integration test manually to ensure it matches
+the entry point under test. This classification is not enforced by Archgate
+because the entry point cannot be determined reliably by static inspection.
+
+Integration tests may inject deterministic test doubles for nondeterministic
+collaborators, such as a scripted player in place of a random player. The
+components and interactions under test must remain real. For example, a CLI
+gameplay test may inject scripted players while exercising the real GameRunner
+and PokerKit adapter. Shared `Base*` doubles belong in `tests/mockups/`.
+
+Use explicit injection for these doubles. Integration tests must not use
+`@patch` or `monkeypatch.setattr()` to replace services, agents, stores, or
+I/O collaborators. FastAPI dependency overrides and environment configuration
+through `monkeypatch.setenv()` or `monkeypatch.setitem()` are allowed.
 
 ### 3. Fixture Scope
 
@@ -163,7 +178,10 @@ violated.
 **Do:**
 
 - Put reusable `Base*` mock implementations in `tests/mockups/`
-- Keep integration tests connected to real collaborators
+- Keep the components and interactions under integration test real
+- Manually check that integration tests are grouped by their entry point
+- Inject deterministic doubles for nondeterministic collaborators when needed,
+  keeping the components and interactions under test real
 - Use `@pytest_asyncio.fixture` for asynchronous fixtures
 - Use `module` or `session` scope for expensive shared fixtures
 - Mock outbound HTTP in unit tests

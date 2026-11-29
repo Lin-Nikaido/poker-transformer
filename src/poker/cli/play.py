@@ -11,12 +11,14 @@
 import asyncio
 from decimal import Decimal
 from decimal import InvalidOperation
+from typing import Literal
 
 import typer
 
 from poker.application.play.play_usecase import play_usecase
 from poker.core.actions.action_source import BaseActionSource
 from poker.core.game_runner.game_runner import GameRunner
+from poker.core.players.base_player import BasePlayer
 from poker.core.players.human_player import HumanPlayer
 from poker.core.players.random_player import RandomPlayer
 from poker.core.types.actions import Action
@@ -24,6 +26,7 @@ from poker.core.types.actions import ActionKind
 from poker.core.types.actions import BetSize
 from poker.core.types.cards import Card
 from poker.core.types.decisions import DecisionRequest
+from poker.core.types.exceptions import QuitGameError
 from poker.core.types.game import HandResult
 from poker.core.types.primitives import Seat
 from poker.core.types.primitives import Street
@@ -34,16 +37,8 @@ from poker.infrastructure.game_engine.pokerkit_engine import PokerKitGameEngine
 app = typer.Typer(invoke_without_command=True)
 
 
-class QuitGameError(Exception):
-    """End the interactive session."""
-
-
 def _cards(*, cards: tuple[Card, ...]) -> str:
-    return (
-        "["
-        + ", ".join(f"{card.rank.value}{card.suit.value[0]}" for card in cards)
-        + "]"
-    )
+    return "[" + ", ".join(str(card) for card in cards) + "]"
 
 
 def _board(*, cards: tuple[Card, ...]) -> str:
@@ -56,14 +51,12 @@ def _board(*, cards: tuple[Card, ...]) -> str:
 def _history(
     *,
     state: TableState,
-    human_seat: Seat,
+    human_seat: Seat | None,
 ) -> str:
     lines = []
     for street in Street:
         entries = getattr(state.action_history, street.value)
-        if street is not Street.PREFLOP and not entries:
-            continue
-        lines.append(f"=== {street.value} ===")
+        lines.append(f"--- {street.value} ---")
         if street is Street.PREFLOP:
             lines.extend(
                 f"{blind.seat.value}: {blind.amount}" for blind in state.blinds
@@ -80,6 +73,8 @@ def _history(
                 else ""
             )
             lines.append(f"{name}: {entry.action.kind.value}{amount}")
+        if street is state.street:
+            break
     return "\n".join(lines)
 
 
@@ -102,9 +97,6 @@ class ConsoleActionSource(BaseActionSource):
             + ("  Hiro" if player.seat == observation.seat else "")
             for player in state.players
         )
-        legal = ", ".join(
-            kind.value for kind in request.legal_actions.action_kinds
-        )
         actor = next(
             player
             for player in state.players
@@ -115,16 +107,24 @@ class ConsoleActionSource(BaseActionSource):
             max(player.street_bet for player in state.players)
             - actor.street_bet,
         )
-        bounds = request.legal_actions
-        if ActionKind.CALL in bounds.action_kinds:
-            legal = legal.replace("c", f"c({to_call})")
-        if bounds.minimum_bet_or_raise_to is not None:
-            for kind in (ActionKind.BET, ActionKind.RAISE):
-                if kind in bounds.action_kinds:
-                    legal = legal.replace(
-                        kind.value,
-                        f"{kind.value}({bounds.minimum_bet_or_raise_to} to {bounds.maximum_bet_or_raise_to})",
+        options = []
+        for kind in request.legal_actions.action_kinds:
+            if kind is ActionKind.CALL:
+                options.append(f"c({to_call})")
+            elif kind in (ActionKind.BET, ActionKind.RAISE):
+                sizes = []
+                for size in BetSize:
+                    target = BasePlayer.preview_bet_amount(
+                        action=Action(kind=kind, bet_size=size),
+                        request=request,
                     )
+                    amount = target - actor.street_bet
+                    all_in = " as All-in" if amount >= actor.stack else ""
+                    sizes.append(f"x{size.value}: {amount}bb{all_in}")
+                options.append(f"{kind.value}({', '.join(sizes)})")
+            else:
+                options.append(kind.value)
+        legal = ", ".join(options)
         await asyncio.to_thread(
             print,
             f"\nStreet: {state.street.value}\nPlayers:\n{stacks}\n\nPot: {state.pot}\nBoard: {board}\n\nActions:\n{_history(state=state, human_seat=observation.seat)}\n{observation.seat.value}(Hiro): ?\n\nYour cards: {cards}\nLegal actions: {legal}",
@@ -167,9 +167,12 @@ async def _show_result(
 ) -> None:
     state = result.table_state
     human_seat = next(
-        player.seat
-        for player in result.players
-        if player.player_id == human.player_id
+        (
+            player.seat
+            for player in result.players
+            if player.player_id == human.player_id
+        ),
+        None,
     )
     lines = [
         "\n=== Hand result ===",
@@ -195,17 +198,18 @@ async def _show_result(
             f"{'*' if player.payout else ' '} {name}: {cards}{winnings}"
         )
     lines.append(
-        f"\nHand history\n{_history(state=state, human_seat=human_seat)}"
+        f"\n=== Hand history ===\n{_history(state=state, human_seat=human_seat)}\n\n=== Hand End ==="
     )
     await asyncio.to_thread(print, "\n".join(lines))
 
 
-async def _read_buy_in() -> Decimal | None:
+async def _read_buy_in() -> Decimal | Literal["o"] | None:
     while True:
         answer = (
             (
                 await asyncio.to_thread(
-                    input, "Buy-in? [n / amount] (default: quit): "
+                    input,
+                    "Buy-in (s amount), sit-out (o), quit (q) [default: quit]: ",
                 )
             )
             .strip()
@@ -213,13 +217,20 @@ async def _read_buy_in() -> Decimal | None:
         )
         if answer in ("", "n", "q"):
             return None
+        if answer == "o":
+            return "o"
         try:
-            amount = Decimal(answer)
+            parts = answer.split()
+            amount = Decimal(
+                parts[1] if len(parts) == 2 and parts[0] == "s" else answer
+            )
             if amount.is_finite() and amount > 0:
                 return amount
         except InvalidOperation:
             pass
-        await asyncio.to_thread(print, "Enter a positive amount or n to quit.")
+        await asyncio.to_thread(
+            print, "Enter s and a positive amount, o, or q."
+        )
 
 
 async def _play() -> None:
@@ -229,6 +240,7 @@ async def _play() -> None:
     for seat in range(1, 6):
         game.seat_player(player=RandomPlayer(), table_seat=seat)
     while True:
+        await asyncio.to_thread(print, "\n=== Hand Start ===")
         result = await play_usecase(game_runner=game)
         await _show_result(result=result, human=human)
         for player in result.players:
@@ -243,7 +255,12 @@ async def _play() -> None:
             amount = await _read_buy_in()
             if amount is None:
                 return
-            game.buy_in(player_id=player.player_id, amount=amount)
+            if amount == "o":
+                game.sit_out(player_id=player.player_id)
+                if game.player_count < 2:
+                    return
+            else:
+                game.buy_in(player_id=player.player_id, amount=amount)
 
 
 @app.callback()

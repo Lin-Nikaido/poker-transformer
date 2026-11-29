@@ -35,10 +35,11 @@ infrastructure modules. ModelPlayer directly holds its PyTorch `nn.Module` in
 GameRunner and future SelfPlayTrainer/RolloutCollector/PPOUpdater objects own domain and
 learning state in Core. Application connects their methods with save/report ports.
 Inject dependencies explicitly; do not introduce shared mutable game registries.
+Define project-specific exceptions in `core/types/exceptions.py`.
 
 ## Game and player ownership
 
-`core/game_runner/GameRunner` seats six `BasePlayer` objects and owns stable
+`core/game_runner/GameRunner` seats up to six `BasePlayer` objects and owns stable
 UUID v4 player identities, UUID v4 hand IDs, initial positions, button rotation,
 and hand revisions. A player ID is generated once per player; every new hand gets
 a fresh hand ID. `BaseGameEngine` executes a single hand;
@@ -46,6 +47,9 @@ a fresh hand ID. `BaseGameEngine` executes a single hand;
 legal actions, snapshots, and payouts. Engine and behavioral player lifecycles are
 separate. The first hand keeps its initial seating; later hands carry settled
 stacks and rotate positions. Physical table indices differ from hand positions.
+After a sit-out, two to six players continue under the dead-button rule: the big
+blind advances to the next occupied seat, while the button or small blind may be
+absent. Heads-up, the button posts the small blind and the big blind alternates.
 
 BasePlayer's asynchronous `select_action` validates the request, calls the
 subclass's `_select_action_impl`, and resolves bet targets in its private

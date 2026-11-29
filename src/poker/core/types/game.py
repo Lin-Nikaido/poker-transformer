@@ -8,6 +8,7 @@
 # developer team.
 """Hand results attributed to stable player identities."""
 
+from dataclasses import dataclass
 from decimal import Decimal
 from uuid import UUID
 
@@ -19,6 +20,14 @@ from pydantic import alias_generators
 from poker.core.types.primitives import ChipAmount
 from poker.core.types.primitives import Seat
 from poker.core.types.table import TableState
+
+
+@dataclass(frozen=True)
+class HandLayout:
+    """Positions clockwise from the button and the player posting the SB."""
+
+    clockwise_seats: tuple[Seat, ...]
+    small_blind: Seat | None
 
 
 class PlayerHandResult(BaseModel):
@@ -51,5 +60,5 @@ class HandResult(BaseModel):
     )
 
     hand_id: UUID
-    players: tuple[PlayerHandResult, ...] = Field(min_length=6, max_length=6)
+    players: tuple[PlayerHandResult, ...] = Field(min_length=2, max_length=6)
     table_state: TableState

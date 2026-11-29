@@ -18,7 +18,7 @@ requires ModelPlayer to hold a PyTorch nn.Module directly.
 
 ## Decision
 
-Core GameRunner owns a six-player roster, stable UUID v4 player identities, UUID v4
+Core GameRunner owns a roster of up to six players, stable UUID v4 player identities, UUID v4
 hand IDs, hand revisions, position rotation, and consecutive-hand lifecycle. Each
 BasePlayer receives one ID at construction, and GameRunner creates a fresh hand ID
 when each hand starts. BaseGameEngine defines the single-hand execution contract;
@@ -73,8 +73,12 @@ commitments, not implemented PPO functionality in this change.
 The initial hand preserves explicitly assigned positions. Subsequent hands rotate
 positions and carry settled stacks by PlayerId. Table seats are physical indices;
 Seat represents UTG/MP/CO/BTN/SB/BB positions. Between hands, GameRunner accepts
-buy-ins by player identity. The CLI requests a buy-in for each player without
-chips and ends the session if a buy-in is declined. Learning will create fresh
+buy-ins and sit-outs by player identity. After a sit-out, the big blind advances
+to the next occupied physical seat; the previous big blind's physical seat
+becomes the small blind position, and the previous small blind position becomes
+the button. Either position may be empty. Heads-up, the button is the small blind
+and the big blind alternates. The CLI asks for a buy-in, sit-out, or exit for
+each player without chips, and ends when fewer than two players remain. Learning will create fresh
 100 BB hands rather than making
 automatic replenishment a universal GameRunner rule.
 

@@ -6,7 +6,7 @@
 #
 # For internal use only.
 # developer team.
-"""A six-player game with stable identities and an injected hand engine."""
+"""A six-max game with stable identities and an injected hand engine."""
 
 from decimal import Decimal
 from uuid import UUID
@@ -17,6 +17,7 @@ from poker.core.players.base_player import BasePlayer
 from poker.core.ports.game_observer import BaseGameObserver
 from poker.core.types.actions import Action
 from poker.core.types.decisions import DecisionRequest
+from poker.core.types.game import HandLayout
 from poker.core.types.game import HandResult
 from poker.core.types.game import PlayerHandResult
 from poker.core.types.primitives import Seat
@@ -38,6 +39,10 @@ class GameRunner:
         self._hand_id: UUID | None = None
         self._revision = 0
         self._buy_ins: dict[UUID, Decimal] = {}
+        self._position_seats: tuple[Seat, ...] = ()
+        self._button: int | None = None
+        self._small_blind: int | None = None
+        self._big_blind: int | None = None
 
     def seat_player(
         self,
@@ -82,10 +87,48 @@ class GameRunner:
             self._buy_ins.get(player_id, Decimal(0)) + amount
         )
 
+    def sit_out(
+        self,
+        *,
+        player_id: UUID,
+    ) -> None:
+        """Remove a player between hands while retaining physical positions."""
+        if not self.is_terminal:
+            raise ValueError("Players can only leave between hands")
+        seat = next(
+            (
+                seat
+                for seat, player in self._players.items()
+                if player.player_id == player_id
+            ),
+            None,
+        )
+        if seat is None:
+            raise ValueError("The player is not seated")
+        del self._players[seat]
+        self._stacks.pop(player_id)
+        self._buy_ins.pop(player_id, None)
+
+    @property
+    def player_count(self) -> int:
+        """Return the number of players currently seated."""
+        return len(self._players)
+
+    def _next_occupied(
+        self,
+        *,
+        after: int,
+    ) -> int:
+        return next(
+            (after + offset) % 6
+            for offset in range(1, 7)
+            if (after + offset) % 6 in self._players
+        )
+
     def start_hand(self) -> None:
         """Preserve initial positions, then rotate and carry settled stacks."""
-        if len(self._players) != 6:
-            raise ValueError("A six-max game requires exactly six players")
+        if not 2 <= len(self._players) <= 6:
+            raise ValueError("A six-max game requires two to six players")
         if self._hand_id is not None and not self.is_terminal:
             raise ValueError(
                 "The current hand must finish before starting another"
@@ -97,22 +140,76 @@ class GameRunner:
                 self._engine.get_stacks(),
                 strict=True,
             ):
-                stacks[player.player_id] = stack
+                if player.player_id in stacks:
+                    stacks[player.player_id] = stack
             for player_id, amount in self._buy_ins.items():
                 stacks[player_id] += amount
-            players = (*self._position_players[1:], self._position_players[0])
+            if self._big_blind is None or self._small_blind is None:
+                raise RuntimeError("Previous blind positions are missing")
+            big_blind = self._next_occupied(after=self._big_blind)
+            small_blind = self._big_blind
+            button = self._small_blind
         else:
-            players = tuple(self._players[index] for index in range(6))
+            button = 3
+            small_blind = self._next_occupied(after=button)
+            big_blind = self._next_occupied(after=small_blind)
+        if len(self._players) == 2:
+            small_blind = self._next_occupied(after=big_blind)
+            button = small_blind
+
+        positions: dict[int, Seat] = {big_blind: Seat.BB}
+        if small_blind in self._players and small_blind != big_blind:
+            positions[small_blind] = Seat.SB
+        if button in self._players and button not in positions:
+            positions[button] = Seat.BTN
+        remaining = [
+            (big_blind + offset) % 6
+            for offset in range(1, 7)
+            if (big_blind + offset) % 6 in self._players
+            and (big_blind + offset) % 6 not in positions
+        ]
+        positions.update(
+            zip(remaining, (Seat.UTG, Seat.MP, Seat.CO), strict=False)
+        )
+        public_seats = tuple(
+            seat for seat in Seat if seat in positions.values()
+        )
+        players = tuple(
+            self._players[
+                next(index for index, pos in positions.items() if pos == seat)
+            ]
+            for seat in public_seats
+        )
+        clockwise = tuple(
+            positions[index]
+            for offset in range(1, 7)
+            if (index := (button + offset) % 6) in positions
+        )
         starting_stacks = tuple(stacks[player.player_id] for player in players)
         if any(stack <= 0 for stack in starting_stacks):
             raise ValueError(
-                "A six-player session ends when a player has no chips"
+                "All seated players need chips before starting a hand"
             )
         hand_id = uuid4()
-        self._engine.start_hand(starting_stacks=starting_stacks)
+        layout = HandLayout(
+            clockwise_seats=clockwise,
+            small_blind=positions.get(small_blind),
+        )
+        if len(players) == 6:
+            self._engine.start_hand(starting_stacks=starting_stacks)
+        else:
+            self._engine.start_hand(
+                starting_stacks=starting_stacks, layout=layout
+            )
         self._buy_ins.clear()
         self._stacks = stacks
         self._position_players = players
+        self._position_seats = public_seats
+        self._button, self._small_blind, self._big_blind = (
+            button,
+            small_blind,
+            big_blind,
+        )
         self._starting_stacks = starting_stacks
         self._hand_id = hand_id
         self._revision = 0
@@ -125,7 +222,7 @@ class GameRunner:
         """Resolve a hand position to its stable player object."""
         if self._hand_id is None:
             raise ValueError("Start a hand before resolving a position")
-        return self._position_players[tuple(Seat).index(seat)]
+        return self._position_players[self._position_seats.index(seat)]
 
     def get_decision_request(self) -> DecisionRequest | None:
         """Return an isolated observation for the next acting player."""
@@ -185,7 +282,7 @@ class GameRunner:
                 )
                 for player, seat, initial, final in zip(
                     self._position_players,
-                    tuple(Seat),
+                    self._position_seats,
                     self._starting_stacks,
                     self._engine.get_stacks(),
                     strict=True,

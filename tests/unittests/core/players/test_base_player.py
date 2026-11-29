@@ -10,6 +10,7 @@ from decimal import Decimal
 
 import pytest
 
+from poker.core.players.base_player import BasePlayer
 from poker.core.players.human_player import HumanPlayer
 from poker.core.types.actions import Action
 from poker.core.types.actions import ActionKind
@@ -20,6 +21,18 @@ from poker.core.types.primitives import Street
 from tests.mockups.console import MockActionSource
 from tests.mockups.ids import mock_uuid
 from tests.mockups.models import make_request
+
+
+@pytest.mark.asyncio
+async def test_preview_bet_matches_player_decision() -> None:
+    action = Action(kind=ActionKind.RAISE, bet_size=BetSize.POT_50)
+    player = HumanPlayer(
+        player_id=mock_uuid(1), action_source=MockActionSource(action=action)
+    )
+    request = make_request(legal_kinds=(ActionKind.RAISE,))
+    preview = BasePlayer.preview_bet_amount(action=action, request=request)
+    decision = await player.select_action(request=request)
+    assert preview == decision.action.amount == Decimal("2.25")
 
 
 @pytest.mark.parametrize(

@@ -10,6 +10,7 @@ from abc import abstractmethod
 from decimal import Decimal
 
 from poker.core.types.actions import Action
+from poker.core.types.game import HandLayout
 from poker.core.types.legal_actions import LegalActions
 from poker.core.types.primitives import Seat
 from poker.core.types.table import PlayerObservation
@@ -29,8 +30,9 @@ class BaseGameEngine(ABC):
         self,
         *,
         starting_stacks: tuple[Decimal, ...],
+        layout: HandLayout | None = None,
     ) -> None:
-        """Start a hand with stacks ordered by UTG, MP, CO, BTN, SB, BB."""
+        """Start a hand with stacks ordered by the occupied public positions."""
         ...
 
     @property

@@ -74,8 +74,8 @@ class BasePlayer(ABC):
         """Choose an action using only the supplied observation."""
         ...
 
+    @staticmethod
     def _resolve_bet_amount(
-        self,
         *,
         action: Action,
         request: DecisionRequest,
@@ -134,3 +134,12 @@ class BasePlayer(ABC):
         if bet_amount >= actor.stack / Decimal("2"):
             return maximum_amount
         return bet_amount
+
+    @staticmethod
+    def preview_bet_amount(
+        *,
+        action: Action,
+        request: DecisionRequest,
+    ) -> Decimal:
+        """Return the target amount used when the action is selected."""
+        return BasePlayer._resolve_bet_amount(action=action, request=request)

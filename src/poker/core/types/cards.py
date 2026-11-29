@@ -58,6 +58,10 @@ class Card(BaseModel):
     rank: CardRank
     suit: Suit
 
+    def __str__(self) -> str:
+        """Return the standard compact card notation."""
+        return f"{self.rank.value}{self.suit.value[0]}"
+
 
 class Hand(BaseModel):
     """The two private cards visible to one player."""

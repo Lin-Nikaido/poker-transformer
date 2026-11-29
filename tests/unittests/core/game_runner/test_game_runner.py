@@ -114,6 +114,22 @@ def test_buy_in_is_applied_to_player_after_rotation(
     assert game.get_player(seat=Seat.BB).player_id == mock_uuid(0)
 
 
+def test_sit_out_removes_seated_player_between_hands(
+    mock_game_engine: MockGameEngine,
+) -> None:
+    game = make_game(engine=mock_game_engine)
+    with pytest.raises(ValueError, match="between hands"):
+        game.sit_out(player_id=mock_uuid(0))
+    game.start_hand()
+    finish_hand(game=game)
+    game.sit_out(player_id=mock_uuid(0))
+    assert game.player_count == 5
+    with pytest.raises(ValueError, match="not seated"):
+        game.sit_out(player_id=mock_uuid(0))
+    with pytest.raises(ValueError, match="not seated"):
+        game.buy_in(player_id=mock_uuid(0), amount=Decimal(100))
+
+
 def test_rejects_duplicate_seats_and_identities_without_changing_roster(
     mock_game_engine: MockGameEngine,
 ) -> None:
@@ -129,7 +145,7 @@ def test_rejects_duplicate_seats_and_identities_without_changing_roster(
         game.seat_player(
             player=ScriptedPlayer(player_id=mock_uuid(10)), table_seat=1
         )
-    with pytest.raises(ValueError, match="exactly six"):
+    with pytest.raises(ValueError, match="two to six"):
         game.start_hand()
 
 

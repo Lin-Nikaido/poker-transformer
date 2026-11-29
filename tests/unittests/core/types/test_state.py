@@ -9,6 +9,8 @@
 
 from decimal import Decimal
 
+import pytest
+
 from poker.core.types.actions import ActionHistory
 from poker.core.types.cards import Card
 from poker.core.types.cards import CardRank
@@ -19,6 +21,20 @@ from poker.core.types.player import PublicPlayerState
 from poker.core.types.primitives import Seat
 from poker.core.types.primitives import Street
 from poker.core.types.table import TableState
+
+
+@pytest.mark.parametrize("showed", (True, False, None))
+def test_public_hand_is_visible_only_when_shown(showed: bool | None) -> None:
+    hand = Hand(
+        cards=(
+            Card(rank=CardRank.ACE, suit=Suit.SPADES),
+            Card(rank=CardRank.KING, suit=Suit.SPADES),
+        )
+    )
+    player = PublicPlayerState(
+        seat=Seat.UTG, stack=Decimal("100"), showed=showed, shown_hand=hand
+    )
+    assert player.hand == (hand if showed else None)
 
 
 def test_player_state_public_projection_hides_hand() -> None:

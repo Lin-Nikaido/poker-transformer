@@ -9,7 +9,7 @@ rules: false
 
 ## Context
 
-The MVP requires a six-player no-limit Texas Hold'em engine that provides legal
+The MVP requires a two-to-six-player no-limit Texas Hold'em engine that provides legal
 betting transitions, terminal states, and hand payouts. Implementing these
 rules locally would increase the risk of incorrect betting and side-pot logic.
 
@@ -26,6 +26,10 @@ stable player identity. The engine starts one supplied hand, posts blinds, deals
 hole cards, and executes legal decisions. It does not seat behavioral players.
 GameRunner validates the acting identity and decision revision before
 submitting actions.
+
+GameRunner supplies each hand's occupied positions in clockwise order and its
+small blind. The adapter maps those public positions to PokerKit's native order.
+For a full six-player table this order is SB, BB, UTG, MP, CO, BTN.
 
 Resolve discrete bet sizes through `BasePlayer._resolve_bet_amount` before
 submitting a selected action to the engine. The adapter supplies public
@@ -47,12 +51,12 @@ state = NoLimitTexasHoldem.create_state(
     ante_trimming_status=True,
     raw_antes=Decimal("0"),
     raw_blinds_or_straddles=(
-        Decimal("0"),
-        Decimal("0"),
-        Decimal("0"),
-        Decimal("0"),
         Decimal("0.5"),
         Decimal("1"),
+        Decimal("0"),
+        Decimal("0"),
+        Decimal("0"),
+        Decimal("0"),
     ),
     min_bet=Decimal("1"),
     raw_starting_stacks=(Decimal("100"),) * 6,

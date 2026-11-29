@@ -26,6 +26,7 @@ from poker.core.types.cards import Card
 from poker.core.types.cards import CardRank
 from poker.core.types.cards import Hand
 from poker.core.types.cards import Suit
+from poker.core.types.game import HandLayout
 from poker.core.types.legal_actions import LegalActions
 from poker.core.types.player import PublicPlayerState
 from poker.core.types.primitives import Seat
@@ -36,6 +37,7 @@ from poker.core.types.table import TableState
 
 
 SEATS = tuple(Seat)
+POKERKIT_SEATS = (Seat.SB, Seat.BB, Seat.UTG, Seat.MP, Seat.CO, Seat.BTN)
 AUTOMATIONS = tuple(automation for automation in Automation)
 SUITS = {
     "c": Suit.CLUBS,
@@ -53,11 +55,14 @@ class PokerKitGameEngine(BaseGameEngine):
         self._history = ActionHistory()
         self._folded: set[Seat] = set()
         self._street = Street.PREFLOP
+        self._native_seats = POKERKIT_SEATS
+        self._public_seats = SEATS
 
     def start_hand(
         self,
         *,
         starting_stacks: tuple[Decimal, ...],
+        layout: HandLayout | None = None,
     ) -> None:
         """Start exactly the supplied position order and post blinds."""
         if self._state is not None and not self.is_terminal:
@@ -65,29 +70,50 @@ class PokerKitGameEngine(BaseGameEngine):
                 "The current hand must finish before starting another"
             )
 
-        if len(starting_stacks) != len(SEATS):
-            raise ValueError("A six-max engine requires exactly six stacks")
+        native_seats = layout.clockwise_seats if layout else POKERKIT_SEATS
+        public_seats = tuple(seat for seat in SEATS if seat in native_seats)
+        if (
+            not 2 <= len(native_seats) <= 6
+            or len(public_seats) != len(native_seats)
+            or len(starting_stacks) != len(native_seats)
+            or Seat.BB not in native_seats
+            or (
+                layout is not None
+                and layout.small_blind is not None
+                and layout.small_blind not in native_seats
+            )
+        ):
+            raise ValueError("Invalid hand layout or starting stacks")
         if any(
             not stack.is_finite() or stack <= 0 for stack in starting_stacks
         ):
             raise ValueError("Starting stacks must be finite and positive")
+        small_blind = layout.small_blind if layout else Seat.SB
+        blinds = tuple(
+            Decimal("1")
+            if seat is Seat.BB
+            else Decimal("0.5")
+            if seat is small_blind
+            else Decimal("0")
+            for seat in native_seats
+        )
+        # PokerKit reverses the blind vector for heads-up games.
+        raw_blinds = blinds[::-1] if len(blinds) == 2 else blinds
         state = NoLimitTexasHoldem.create_state(
             automations=AUTOMATIONS,
             ante_trimming_status=True,
             raw_antes=Decimal("0"),
-            raw_blinds_or_straddles=(
-                Decimal("0"),
-                Decimal("0"),
-                Decimal("0"),
-                Decimal("0"),
-                Decimal("0.5"),
-                Decimal("1"),
-            ),
+            raw_blinds_or_straddles=raw_blinds,
             min_bet=Decimal("1"),
-            raw_starting_stacks=starting_stacks,
-            player_count=len(SEATS),
+            raw_starting_stacks=tuple(
+                starting_stacks[public_seats.index(seat)]
+                for seat in native_seats
+            ),
+            player_count=len(native_seats),
         )
         self._state = state
+        self._native_seats = native_seats
+        self._public_seats = public_seats
         self._history = ActionHistory()
         self._folded = set()
         self._street = Street.PREFLOP
@@ -100,7 +126,7 @@ class PokerKitGameEngine(BaseGameEngine):
         actor_index = self._state.actor_index
         if actor_index is None:
             return None
-        return SEATS[actor_index]
+        return self._native_seats[actor_index]
 
     @property
     def is_terminal(self) -> bool:
@@ -170,7 +196,7 @@ class PokerKitGameEngine(BaseGameEngine):
         street = tuple(Street)[self._state.street_index]
         if action.kind is ActionKind.FOLD:
             self._state.fold()
-            self._folded.add(SEATS[actor_index])
+            self._folded.add(self._native_seats[actor_index])
             applied_action = Action(kind=action.kind)
         elif action.kind in (ActionKind.CHECK, ActionKind.CALL):
             committed = Decimal(
@@ -190,7 +216,7 @@ class PokerKitGameEngine(BaseGameEngine):
             applied_action = Action(kind=action.kind, amount=target_amount)
         getattr(self._history, street.value).append(
             ActionHistoryEntry(
-                actor=SEATS[actor_index],
+                actor=self._native_seats[actor_index],
                 action=applied_action.model_copy(deep=True),
             ),
         )
@@ -205,7 +231,10 @@ class PokerKitGameEngine(BaseGameEngine):
         """Return settled or current stacks without revealing private cards."""
         if self._state is None:
             raise ValueError("Start a hand before reading stacks")
-        return tuple(Decimal(str(stack)) for stack in self._state.stacks)
+        return tuple(
+            Decimal(str(self._state.stacks[self._native_seats.index(seat)]))
+            for seat in self._public_seats
+        )
 
     def get_observation(
         self,
@@ -215,7 +244,7 @@ class PokerKitGameEngine(BaseGameEngine):
         """Project native state into an independent player-safe snapshot."""
         if self._state is None or self.is_terminal:
             raise ValueError("Observations require an active hand")
-        index = SEATS.index(seat)
+        index = self._native_seats.index(seat)
         cards = tuple(
             self._convert_card(card) for card in self._state.hole_cards[index]
         )
@@ -231,7 +260,7 @@ class PokerKitGameEngine(BaseGameEngine):
         """Project the public state before or after settlement."""
         if self._state is None:
             raise ValueError("Start a hand before reading the table")
-        payouts = [Decimal("0") for _ in SEATS]
+        payouts = [Decimal("0") for _ in self._native_seats]
         shown: dict[int, tuple[PokerKitCard, ...]] = {}
         blinds: list[BlindPosting] = []
         for operation in self._state.operations:
@@ -243,7 +272,7 @@ class PokerKitGameEngine(BaseGameEngine):
             elif isinstance(operation, BlindOrStraddlePosting):
                 blinds.append(
                     BlindPosting(
-                        seat=SEATS[operation.player_index],
+                        seat=self._native_seats[operation.player_index],
                         amount=Decimal(str(operation.amount)),
                     )
                 )
@@ -287,9 +316,10 @@ class PokerKitGameEngine(BaseGameEngine):
                     ),
                     payout=payouts[player_index],
                 )
-                for player_index, (position, stack) in enumerate(
-                    zip(SEATS, self.get_stacks(), strict=True)
+                for position, stack in zip(
+                    self._public_seats, self.get_stacks(), strict=True
                 )
+                for player_index in (self._native_seats.index(position),)
             ),
             community_cards=tuple(
                 self._convert_card(card)
@@ -298,7 +328,9 @@ class PokerKitGameEngine(BaseGameEngine):
             ),
             action_history=self._history.model_copy(deep=True),
             hand_complete=self.is_terminal,
-            blinds=tuple(blinds),
+            blinds=tuple(
+                sorted(blinds, key=lambda blind: blind.seat is Seat.BB)
+            ),
         )
 
     @staticmethod

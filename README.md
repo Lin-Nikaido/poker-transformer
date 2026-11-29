@@ -17,3 +17,16 @@ See [INSTRUCTION.md](INSTRUCTION.md) for the agreed MVP requirements and
 implementation roadmap, [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for layer
 ownership, and [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) for development
 checks.
+
+## Play a session
+
+```powershell
+uv run poker play
+```
+
+Play against five random players. Hands continue automatically. Enter `q` at
+the action prompt or press Ctrl+C to quit. When a player has no chips, enter a
+buy-in amount or press Enter to end the session. Enter `f` to fold, `x` to check,
+`c` to call, or `b` / `r` followed by a pot fraction to bet / raise, for
+example `r 0.5`. The available fractions are `0.2`, `0.5`, `0.8`, `1.0`,
+`1.5`, and `2.0`. The displayed action list depends on the current game state.

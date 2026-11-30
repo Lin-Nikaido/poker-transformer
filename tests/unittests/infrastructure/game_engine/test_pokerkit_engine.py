@@ -20,36 +20,21 @@ from poker.core.types.actions import Action
 from poker.core.types.actions import ActionKind
 from poker.core.types.actions import BetSize
 from poker.core.types.primitives import Seat
-from poker.infrastructure.game_engine.pokerkit_engine import PokerKitEngine
-from poker.infrastructure.game_engine.pokerkit_engine import PokerKitHand
+from poker.infrastructure.game_engine.pokerkit_engine import PokerKitGameEngine
 
 
 def _create_hand(
     *,
     starting_stacks: tuple[Decimal, ...] = (Decimal("100"),) * 6,
-) -> PokerKitHand:
-    state = NoLimitTexasHoldem.create_state(
-        automations=tuple(Automation),
-        ante_trimming_status=True,
-        raw_antes=Decimal("0"),
-        raw_blinds_or_straddles=(
-            Decimal("0"),
-            Decimal("0"),
-            Decimal("0"),
-            Decimal("0"),
-            Decimal("0.5"),
-            Decimal("1"),
-        ),
-        min_bet=Decimal("1"),
-        raw_starting_stacks=starting_stacks,
-        player_count=6,
-    )
-    return PokerKitHand(state=state)
+) -> PokerKitGameEngine:
+    game = PokerKitGameEngine()
+    game.start_hand(starting_stacks=starting_stacks)
+    return game
 
 
 def _set_showdown_cards(
     *,
-    hand: PokerKitHand,
+    hand: PokerKitGameEngine,
     fixed_holes: tuple[tuple[str, str], ...],
 ) -> None:
     fixed_board = ("2d", "4d", "7h", "9s", "Jh")
@@ -74,12 +59,14 @@ def _set_showdown_cards(
         for card in Deck.STANDARD.value
         if card not in reserved_cards and card not in scripted_cards
     )
-    hand._state.hole_cards[:] = [list(hole) for hole in holes]
+    hand._state.hole_cards[:] = [
+        list(holes[index]) for index in (4, 5, 0, 1, 2, 3)
+    ]
     hand._state.deck_cards = deque((*scripted_cards, *remaining_cards))
 
 
 def test_start_hand_uses_agreed_six_max_configuration() -> None:
-    hand = PokerKitEngine().start_hand()
+    hand = _create_hand()
 
     assert hand.acting_seat is Seat.UTG
     assert hand.is_terminal is False
@@ -95,55 +82,43 @@ def test_start_hand_uses_agreed_six_max_configuration() -> None:
     assert legal_actions.maximum_bet_or_raise_to == Decimal("100")
 
 
-def test_observation_exposes_only_actor_cards_and_public_player_states() -> (
-    None
-):
-    hand = PokerKitEngine().start_hand()
+def test_postflop_action_starts_with_small_blind_on_every_street() -> None:
+    hand = _create_hand()
+    for _ in range(6):
+        kind = (
+            ActionKind.CALL
+            if ActionKind.CALL in hand.get_legal_actions().action_kinds
+            else ActionKind.CHECK
+        )
+        hand.submit_action(action=Action(kind=kind))
+    for _ in range(3):
+        assert hand.acting_seat is Seat.SB
+        for _ in range(6):
+            hand.submit_action(action=Action(kind=ActionKind.CHECK))
 
-    observation = hand.get_observation()
 
-    assert observation.seat is Seat.UTG
-    assert observation.public_state.current_actor is Seat.UTG
-    assert len(observation.private_hand.cards) == 2
-    assert all(
-        not hasattr(player, "hand")
-        for player in observation.public_state.players
+def test_postflop_skips_folded_small_blind() -> None:
+    hand = _create_hand()
+    for _ in range(4):
+        hand.submit_action(action=Action(kind=ActionKind.CALL))
+    hand.submit_action(action=Action(kind=ActionKind.FOLD))
+    hand.submit_action(action=Action(kind=ActionKind.CHECK))
+    assert hand.acting_seat is Seat.BB
+
+
+def test_starting_stacks_are_attributed_to_the_correct_seats() -> None:
+    stacks = tuple(Decimal(value) for value in (40, 50, 60, 70, 80, 90))
+    hand = _create_hand(starting_stacks=stacks)
+    players = hand.get_table_state().players
+    assert tuple(player.seat for player in players) == tuple(Seat)
+    assert tuple(player.stack for player in players) == (
+        Decimal("40"),
+        Decimal("50"),
+        Decimal("60"),
+        Decimal("70"),
+        Decimal("79.5"),
+        Decimal("89"),
     )
-    assert len(observation.public_state.players) == 6
-
-
-def test_observation_records_actions_by_street() -> None:
-    hand = PokerKitEngine().start_hand()
-
-    hand.step(action=Action(kind=ActionKind.CALL))
-    observation = hand.get_observation()
-
-    assert len(observation.public_state.action_history.preflop) == 1
-    entry = observation.public_state.action_history.preflop[0]
-    assert entry.actor is Seat.UTG
-    assert entry.action.kind is ActionKind.CALL
-
-
-def test_result_is_terminal_and_reports_stacks_in_seat_order() -> None:
-    hand = PokerKitEngine().start_hand()
-
-    with pytest.raises(ValueError, match="only when terminal"):
-        hand.get_result()
-    for _ in range(5):
-        hand.step(action=Action(kind=ActionKind.FOLD))
-
-    result = hand.get_result()
-
-    assert result.starting_stacks == (Decimal("100"),) * 6
-    assert result.final_stacks == (
-        Decimal("100"),
-        Decimal("100"),
-        Decimal("100"),
-        Decimal("100"),
-        Decimal("99.5"),
-        Decimal("100.5"),
-    )
-    assert result.initial_big_blind == Decimal("1")
 
 
 def test_legal_action_amounts_convert_integer_engine_values() -> None:
@@ -158,7 +133,8 @@ def test_legal_action_amounts_convert_integer_engine_values() -> None:
     )
     assert isinstance(state.min_completion_betting_or_raising_to_amount, int)
     assert isinstance(state.max_completion_betting_or_raising_to_amount, int)
-    hand = PokerKitHand(state=state)
+    hand = _create_hand()
+    hand._state = state
 
     legal_actions = hand.get_legal_actions()
 
@@ -169,37 +145,111 @@ def test_legal_action_amounts_convert_integer_engine_values() -> None:
 
 
 def test_fold_ends_hand_when_one_player_remains() -> None:
-    hand = PokerKitEngine().start_hand()
+    hand = _create_hand()
 
     for _ in range(5):
-        hand.step(action=Action(kind=ActionKind.FOLD))
+        hand.submit_action(action=Action(kind=ActionKind.FOLD))
 
     assert hand.is_terminal is True
     assert hand.acting_seat is None
     assert hand.get_legal_actions().action_kinds == ()
-    assert hand._state.stacks[5] == Decimal("100.5")
-    assert sum(hand._state.stacks) == Decimal("600")
+    assert hand.get_stacks()[5] == Decimal("100.5")
+    assert sum(hand.get_stacks()) == Decimal("600")
+
+    state = hand.get_table_state()
+    assert state.hand_complete is True
+    assert len(state.community_cards) == 0
+    assert all(player.hand is None for player in state.players)
+    assert state.players[5].payout == Decimal("0.5")
+    assert len(state.blinds) == 2
+
+
+def test_observations_hide_other_hands_and_do_not_mutate_with_play() -> None:
+    engine = _create_hand()
+    first = engine.get_observation(seat=Seat.UTG)
+    assert all(player.hand is None for player in first.public_state.players)
+    assert len(first.private_hand.cards) == 2
+    assert first.public_state.players[4].committed == Decimal("0.5")
+    assert first.public_state.players[5].committed == Decimal("1")
+
+    applied = engine.submit_action(
+        action=Action(kind=ActionKind.RAISE, amount=Decimal("3"))
+    )
+    second = engine.get_observation(seat=Seat.MP)
+    assert applied.amount == Decimal("3")
+    assert second.public_state.players[0].stack == Decimal("97")
+    assert second.public_state.players[0].committed == Decimal("3")
+    assert second.public_state.action_history.preflop[
+        0
+    ].action.amount == Decimal("3")
+    assert first.public_state.players[0].stack == Decimal("100")
+    assert first.public_state.action_history.preflop == []
+
+    second.public_state.players[0].stack = Decimal("1")
+    second.public_state.action_history.preflop.clear()
+    assert engine.get_observation(seat=Seat.MP).public_state.players[
+        0
+    ].stack == Decimal("97")
+    assert (
+        len(
+            engine.get_observation(
+                seat=Seat.MP
+            ).public_state.action_history.preflop
+        )
+        == 1
+    )
+
+
+def test_flop_snapshot_contains_only_revealed_board_and_grouped_history() -> (
+    None
+):
+    engine = _create_hand()
+    for _ in range(6):
+        kind = (
+            ActionKind.CALL
+            if ActionKind.CALL in engine.get_legal_actions().action_kinds
+            else ActionKind.CHECK
+        )
+        engine.submit_action(action=Action(kind=kind))
+    observation = engine.get_observation(seat=Seat.SB)
+    assert observation.public_state.street.value == "flop"
+    assert len(observation.public_state.community_cards) == 3
+    assert len(observation.public_state.action_history.preflop) == 6
+    assert observation.public_state.action_history.flop == []
+
+
+def test_engine_requires_valid_six_stacks_and_does_not_restart_active_hand() -> (
+    None
+):
+    engine = PokerKitGameEngine()
+    with pytest.raises(ValueError, match="Invalid hand layout"):
+        engine.start_hand(starting_stacks=(Decimal("100"),) * 5)
+    with pytest.raises(ValueError, match="finite and positive"):
+        engine.start_hand(starting_stacks=(Decimal("0"),) * 6)
+    engine.start_hand(starting_stacks=(Decimal("100"),) * 6)
+    with pytest.raises(ValueError, match="must finish"):
+        engine.start_hand(starting_stacks=(Decimal("100"),) * 6)
 
 
 def test_rejects_actions_outside_the_legal_action_set() -> None:
-    hand = PokerKitEngine().start_hand()
+    hand = _create_hand()
 
     with pytest.raises(ValueError, match="is not legal"):
-        hand.step(action=Action(kind=ActionKind.CHECK))
+        hand.submit_action(action=Action(kind=ActionKind.CHECK))
 
 
 @pytest.mark.parametrize("kind", (ActionKind.FOLD, ActionKind.CALL))
 def test_rejects_bet_size_on_non_betting_action(kind: ActionKind) -> None:
-    hand = PokerKitEngine().start_hand()
+    hand = _create_hand()
 
     with pytest.raises(ValueError, match="only valid for bet and raise"):
-        hand.step(action=Action(kind=kind, bet_size=BetSize.POT_80))
+        hand.submit_action(action=Action(kind=kind, bet_size=BetSize.POT_80))
 
 
 def test_raise_to_amount_advances_to_the_next_actor() -> None:
-    hand = PokerKitEngine().start_hand()
+    hand = _create_hand()
 
-    hand.step(
+    hand.submit_action(
         action=Action(
             kind=ActionKind.RAISE,
             amount=Decimal("2"),
@@ -211,60 +261,74 @@ def test_raise_to_amount_advances_to_the_next_actor() -> None:
 
 
 def test_explicit_raise_to_amount_is_preserved() -> None:
-    hand = PokerKitEngine().start_hand()
+    hand = _create_hand()
 
-    hand.step(
+    hand.submit_action(
         action=Action(kind=ActionKind.RAISE, amount=Decimal("2.25")),
     )
 
-    assert hand._state.bets[0] == Decimal("2.25")
+    assert hand.get_table_state().players[0].street_bet == Decimal("2.25")
 
 
 @pytest.mark.parametrize(
-    ("bet_size", "expected_target"),
+    "action",
     (
-        (BetSize.POT_20, Decimal("2")),
-        (BetSize.POT_50, Decimal("2.25")),
-        (BetSize.POT_80, Decimal("3")),
-        (BetSize.POT_100, Decimal("3.5")),
-        (BetSize.POT_150, Decimal("4.75")),
-        (BetSize.POT_200, Decimal("6")),
+        Action(kind=ActionKind.RAISE),
+        Action(kind=ActionKind.RAISE, bet_size=BetSize.POT_80),
+        Action(
+            kind=ActionKind.RAISE, amount=Decimal("3"), bet_size=BetSize.POT_80
+        ),
     ),
 )
-def test_pot_sizing_resolves_to_legal_preflop_raise(
-    bet_size: BetSize,
-    expected_target: Decimal,
+def test_rejects_unresolved_betting_targets_without_advancing(
+    action: Action,
 ) -> None:
-    hand = PokerKitEngine().start_hand()
+    hand = _create_hand()
 
-    hand.step(
-        action=Action(
-            kind=ActionKind.RAISE,
-            bet_size=bet_size,
-        ),
+    with pytest.raises(ValueError, match="resolved target amount"):
+        hand.submit_action(action=action)
+
+    assert hand.acting_seat is Seat.UTG
+    assert hand.get_table_state().players[0].street_bet == Decimal("0")
+    assert (
+        hand.get_observation(seat=Seat.UTG).public_state.action_history.preflop
+        == []
     )
-
-    assert hand._state.bets[0] == expected_target
 
 
 @pytest.mark.parametrize("target_amount", (Decimal("40"), Decimal("50")))
-def test_reraise_at_or_above_half_remaining_stack_becomes_all_in(
+def test_engine_preserves_explicit_targets_at_half_remaining_stack(
     target_amount: Decimal,
 ) -> None:
     hand = _create_hand(starting_stacks=(Decimal("80"),) * 6)
+    hand.submit_action(
+        action=Action(kind=ActionKind.RAISE, amount=Decimal("10"))
+    )
+    hand.submit_action(
+        action=Action(kind=ActionKind.RAISE, amount=Decimal("20"))
+    )
 
-    hand.step(
-        action=Action(kind=ActionKind.RAISE, amount=Decimal("10")),
-    )
-    hand.step(
-        action=Action(kind=ActionKind.RAISE, amount=Decimal("20")),
-    )
-    hand.step(
+    applied = hand.submit_action(
         action=Action(kind=ActionKind.RAISE, amount=target_amount),
     )
 
-    assert hand._state.bets[2] == Decimal("80")
-    assert hand._state.stacks[2] == Decimal("0")
+    assert applied.amount == target_amount
+    assert hand.get_table_state().players[2].street_bet == target_amount
+    assert (
+        hand.get_table_state().players[2].stack
+        == Decimal("80") - target_amount
+    )
+
+
+@pytest.mark.parametrize("amount", (Decimal("1.5"), Decimal("101")))
+def test_engine_rejects_targets_outside_legal_bounds(amount: Decimal) -> None:
+    hand = _create_hand()
+
+    with pytest.raises(ValueError):
+        hand.submit_action(action=Action(kind=ActionKind.RAISE, amount=amount))
+
+    assert hand.acting_seat is Seat.UTG
+    assert hand.get_table_state().players[0].street_bet == Decimal("0")
 
 
 def test_showdown_awards_best_hand_and_preserves_all_chips() -> None:
@@ -286,10 +350,16 @@ def test_showdown_awards_best_hand_and_preserves_all_chips() -> None:
             if ActionKind.CALL in legal_kinds
             else ActionKind.CHECK
         )
-        hand.step(action=Action(kind=action_kind))
+        hand.submit_action(action=Action(kind=action_kind))
 
-    assert hand._state.stacks[0] == Decimal("105")
-    assert sum(hand._state.stacks) == Decimal("600")
+    assert hand.get_stacks()[0] == Decimal("105")
+    assert sum(hand.get_stacks()) == Decimal("600")
+    state = hand.get_table_state()
+    assert state.hand_complete is True
+    assert len(state.community_cards) == 5
+    assert state.players[0].hand is not None
+    assert state.players[0].payout == Decimal("6")
+    assert sum(player.payout for player in state.players) == Decimal("6")
 
 
 def test_main_and_side_pots_are_paid_to_eligible_winners() -> None:
@@ -315,15 +385,23 @@ def test_main_and_side_pots_are_paid_to_eligible_winners() -> None:
         ),
     )
 
-    hand.step(action=Action(kind=ActionKind.RAISE, amount=Decimal("20")))
-    hand.step(action=Action(kind=ActionKind.RAISE, amount=Decimal("50")))
-    hand.step(action=Action(kind=ActionKind.CALL))
-    hand.step(action=Action(kind=ActionKind.FOLD))
-    hand.step(action=Action(kind=ActionKind.FOLD))
-    hand.step(action=Action(kind=ActionKind.FOLD))
+    hand.submit_action(
+        action=Action(kind=ActionKind.RAISE, amount=Decimal("20"))
+    )
+    hand.submit_action(
+        action=Action(kind=ActionKind.RAISE, amount=Decimal("50"))
+    )
+    hand.submit_action(action=Action(kind=ActionKind.CALL))
+    hand.submit_action(action=Action(kind=ActionKind.FOLD))
+    hand.submit_action(action=Action(kind=ActionKind.FOLD))
+    hand.submit_action(action=Action(kind=ActionKind.FOLD))
 
     assert hand.is_terminal is True
-    assert hand._state.stacks[0] == Decimal("61.5")
-    assert hand._state.stacks[1] == Decimal("60")
-    assert hand._state.stacks[2] == Decimal("50")
-    assert sum(hand._state.stacks) == Decimal("470")
+    assert hand.get_stacks()[0] == Decimal("61.5")
+    assert hand.get_stacks()[1] == Decimal("60")
+    assert hand.get_stacks()[2] == Decimal("50")
+    assert sum(hand.get_stacks()) == Decimal("470")
+    state = hand.get_table_state()
+    assert state.players[0].payout == Decimal("61.5")
+    assert state.players[1].payout == Decimal("60")
+    assert all(player.hand is None for player in state.players[3:])

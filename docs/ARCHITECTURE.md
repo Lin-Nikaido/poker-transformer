@@ -22,22 +22,80 @@ tests/
 
 | Layer | Owns | May depend on |
 | --- | --- | --- |
-| `cli/` | Parse command-line input, call an application use case, render output | `application/`, `config/` |
-| `application/` | Coordinate training, inference, and evaluation workflows | `core/` and injected ports |
-| `core/` | Poker rules and observations, legal actions, rewards, model-independent algorithms, and port definitions | Standard library and domain-level dependencies only |
+| `cli/` | Parse terminal input, compose dependencies, call use cases, and render output | `application/`, `core/`, `infrastructure/`, `config/` |
+| `application/` | Function-only use cases connecting Core methods and injected I/O ports | `core/` and injected ports |
+| `core/` | Game lifecycle, players, observations, legal actions, model computation, learning state and algorithms, and port definitions | Standard library and domain-level dependencies, including PyTorch |
 | `infrastructure/` | Concrete game engine, storage, external service, and file adapters | `core/` |
 | `config/` | Parse and validate settings at the process boundary | Configuration libraries |
 
 Dependencies point inward: command-line and infrastructure adapters connect to
 application/core contracts; domain logic does not import CLI, application, or
-infrastructure modules. PyTorch model computation belongs to the policy/model
-implementation in `core/` because it implements the policy contract. Training
-loop coordination belongs to `application/`.
+infrastructure modules. ModelPlayer directly holds its PyTorch `nn.Module` in
+`core/`. Application functions do not retain state in classes, globals, or closures.
+GameRunner and future SelfPlayTrainer/RolloutCollector/PPOUpdater objects own domain and
+learning state in Core. Application connects their methods with save/report ports.
+Inject dependencies explicitly; do not introduce shared mutable game registries.
+Define project-specific exceptions in `core/types/exceptions.py`.
+
+## Game and player ownership
+
+`core/game_runner/GameRunner` seats up to six `BasePlayer` objects and owns stable
+UUID v4 player identities, UUID v4 hand IDs, initial positions, button rotation,
+and hand revisions. A player ID is generated once per player; every new hand gets
+a fresh hand ID. `BaseGameEngine` executes a single hand;
+`infrastructure/game_engine/PokerKitGameEngine` adapts native state,
+legal actions, snapshots, and payouts. Engine and behavioral player lifecycles are
+separate. The first hand keeps its initial seating; later hands carry settled
+stacks and rotate positions. Physical table indices differ from hand positions.
+After a sit-out, two to six players continue under the dead-button rule: the big
+blind advances to the next occupied seat, while the button or small blind may be
+absent. Heads-up, the button posts the small blind and the big blind alternates.
+
+BasePlayer's asynchronous `select_action` validates the request, calls the
+subclass's `_select_action_impl`, and resolves bet targets in its private
+`_resolve_bet_amount` method. Observations expose each player's current
+`street_bet` separately from cumulative `committed` chips. Engines accept
+resolved target amounts and validate legal transitions without applying player
+sizing policy. Model sampling metadata retains its original action index.
+
+`HumanPlayer` awaits an injected input port. `ModelPlayer.model` is the supplied
+`nn.Module`, shared if desired by five opponents, with a separate sampling
+generator per player. Its encoder is injected and is shared with future training.
+Action selection applies a legal mask to 15 logits and preserves sampling metadata.
+`GameRunner.run_hand()` drives both player kinds and owns the sequential hand
+lifecycle. `play_usecase` is a thin asynchronous function that delegates to this method.
+`TableState` is the shared contract for public table information and CLI
+rendering. `PlayerObservation` combines it with the acting player's private hand.
+`BaseGameObserver` records each applied decision for uses such as training. Its
+record contains the decision request, selected decision including any policy
+trace, and applied action. Player-local records are not public game output.
+
+`PokerEnvironment` uses the same engine contract for fresh six-player RL hands.
+It exposes the acting player's observation and returns normalized per-seat
+chip-profit rewards when the hand ends.
+
+## Training ownership and remaining work
+
+The planned `poker learn` command calls a function-only `learn_usecase`. Core
+`SelfPlayTrainer` will hold the learner ModelPlayer and training counters;
+`RolloutCollector` will collect one current learner against five frozen opponents;
+`PPOUpdater` will update the same `learner.model` parameters. The first opponents
+are random, and later opponents use a distinct frozen copy from the previous
+epoch. Application functions handle checkpoint I/O and reporting via injected
+ports. These components, the actual encoder/Transformer/value head, checkpoint
+handling, the `learn` CLI, and trained-model play are still roadmap work.
+
+The `poker play` CLI supports one human against five random players across hands.
+
+The completed gameplay foundation also supports one HumanPlayer and five
+ModelPlayer objects with injected input and encoder adapters. Integration tests
+exercise that combination against PokerKit without an interactive terminal.
 
 ## I/O and async boundary
 
-All external I/O is owned by `infrastructure/` and exposed through injected
-interfaces. Database, network, and asynchronous file operations use `async def`
+Terminal input and output belong to `cli/`; other external I/O belongs to
+`infrastructure/` and is exposed through injected interfaces. Database, network,
+and asynchronous file operations use `async def`
 and are awaited by application use cases. Do not call `asyncio.run()` from an
 async request path. CPU-bound PyTorch inference and training are synchronous
 computation; keep them out of async I/O adapters and use an explicit worker
@@ -57,5 +115,5 @@ Cross-boundary tests belong under `tests/integration/`. See
 
 | ADR | Decision |
 | --- | --- |
-| [ARCH-012](adrs/ARCH-012-pokerkit-game-engine.md) | Use PokerKit as the game engine, and resolve discrete bet sizes in its `infrastructure/` adapter. |
-| [ARCH-013](adrs/ARCH-013-core-owned-poker-environment.md) | Keep the one-hand environment and normalized rewards in `core/`; adapters expose only the acting player's observation. |
+| [ARCH-012](adrs/ARCH-012-pokerkit-game-engine.md) | Keep seating, hand lifecycle, and bet sizing in the core game contract; adapt PokerKit in infrastructure. |
+| [ARCH-013](adrs/ARCH-013-game-player-and-training-ownership.md) | Keep GameRunner, players, and learning state in Core; directly hold models in ModelPlayer and expose function-only application use cases. |

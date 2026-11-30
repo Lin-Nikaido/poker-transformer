@@ -40,7 +40,31 @@ The Step 01 MVP specification has been agreed with the user:
 - Defer distributed training, a web UI, and cloud deployment until the MVP has
   been evaluated.
 
-## Session Workflow
+## Approved Architecture Refinement (2026-10-08)
+
+- Application uses functions only and owns no stateful classes or mutable globals.
+- Core GameRunner seats BasePlayer objects and owns UUID v4 player/hand IDs,
+  position rotation and hand lifecycle. BaseGameEngine executes one hand;
+  PokerKitGameEngine adapts it.
+- BasePlayer has HumanPlayer and ModelPlayer implementations. ModelPlayer holds
+  `model: nn.Module` directly, with an injected observation encoder and its own
+  sampling generator. No mandatory Policy wrapper owns the module.
+- GameRunner.run_hand is shared by play and future rollout collection. Application
+  play_usecase only calls that method and passes injected observers through.
+- Future Core SelfPlayTrainer owns the learner and training counters;
+  RolloutCollector gathers learner-local experience, and PPOUpdater updates the
+  same learner.model instance. Frozen opponent weights are independent copies.
+- Planned CLI names are `learn` and `play`. Complete play uses one human and five
+  model players; a random baseline is a pre-training smoke test.
+- The first hand preserves the explicit seat order. Later hands rotate and carry
+  stacks. When a player has no chips, the CLI offers a buy-in, sit-out, or exit.
+  After a sit-out, two to six players continue with a dead button where necessary;
+  heads-up, the button posts the small blind and the big blind alternates. An
+  empty response exits, as does leaving fewer than two seated players. Training
+  and evaluation create fresh 100 BB hands at their own episode boundary.
+- See ARCH-013 for implemented contracts versus pending learning/CLI work.
+
+## Implementation Session Workflow
 
 - Read this file and the relevant project documents before starting work.
 - Use the checklist below as the canonical implementation roadmap across sessions.
@@ -87,11 +111,20 @@ The Step 01 MVP specification has been agreed with the user:
   Test betting, raising, all-ins, hand ranking, payouts, and chip conservation
   under the agreed rules, including edge cases. Dependencies: 04.
 
+- [x] **05.5. Verify interactive gameplay against random players.**
+  Provide a local CLI smoke test for one human and five `RandomPlayer` instances
+  across consecutive hands with seat rotation and carried stacks.
+  Display public table state, legal actions, the player's hand, and the final
+  board, results, and hand history. Use `TableState` as the public information
+  contract and preserve private cards. Verify gameplay and terminal output for
+  fold and showdown cases. Support buy-ins and sit-outs between hands, dead
+  buttons, and play with two to six players. Dependencies: 05.
+
 - [x] **06. Define the RL environment and reward contract.**
   Expose reset, player observations, legal actions, transitions, rewards, and
   termination. Define per-player terminal chip-profit rewards and their scaling
   subject to Step 01 approval. Test reward signs, zero-sum accounting, episode
-  boundaries, and hidden-information isolation. Implemented in draft PR #4.
+  boundaries, and hidden-information isolation.
   Dependencies: 01, 04.
 
 - [ ] **07. Implement self-play experience collection.**
@@ -119,11 +152,9 @@ The Step 01 MVP specification has been agreed with the user:
   Dependencies: 05, 08.
 
 - [ ] **10. Add interactive play CLI against a random policy.**
-  Allow a person to play a hand from the CLI against an opponent that randomly
-  selects from its legal actions. Use this as a pre-training gameplay smoke test
-  after the game rules and policy interface are available. Keep the opponent
-  behind a policy interface so a constructed or trained model can be selected
-  later. Dependencies: 05, 09.
+  The pre-training CLI smoke test against random players was delivered in Step
+  05.5. Complete the policy interface needed to select a constructed or trained
+  model as an opponent. Dependencies: 05, 09.
 
 - [ ] **11. Implement RL updates, self-play opponents, and checkpoints.**
   Connect self-play collection to the Transformer and implement the selected
@@ -177,17 +208,19 @@ The Step 01 MVP specification has been agreed with the user:
     rule-based, and frozen-policy opponents, and a target of positive mean
     profit with a 95% confidence interval above zero over at least 20,000
     hands against the fixed rule-based opponent, repeated across seeds.
-- Implementation steps completed: 01, 02, 03, 04, 05, and 06. Step 05 is in
-  draft PR [#3](https://github.com/Lin-Nikaido/poker-transformer/pull/3), and
-  Step 06 is in draft PR
-  [#4](https://github.com/Lin-Nikaido/poker-transformer/pull/4).
+- Implementation steps completed: 01, 02, 03, 04, 05, and 05.5. Steps 05 and
+  05.5 are in
+  PR [#3](https://github.com/Lin-Nikaido/poker-transformer/pull/3) from
+  `feat/step-05-mvp-game-rules`.
+- Step 06 is implemented in PR [#4](https://github.com/Lin-Nikaido/poker-transformer/pull/4).
 - Next step: 07, implement self-play experience collection.
-- Step 05 action-size interpretation: each pot fraction is applied to the
-  total pot after calling, then added to the actor's current street bet and
-  call amount. Size-based targets are clamped to legal bounds. A target at
-  least half of the actor's remaining stack is converted to the maximum legal
-  target, making the action all-in. Explicit target amounts are preserved
-  unless the all-in threshold applies.
+- Step 05 action-size interpretation: `BasePlayer.select_action` resolves each
+  pot fraction against the total pot after calling, then adds the actor's
+  current street bet and call amount. Size-based targets are clamped to legal
+  bounds. A target at least half of the actor's remaining stack is converted
+  to the maximum legal target, making the action all-in. Explicit target
+  amounts are preserved unless the all-in threshold applies. The engine only
+  validates and applies the resolved target amount.
 - Step 02 completed: aligned README, architecture guidance, contributing
   instructions, and rulesync overview with the current `src/poker/` package.
   Added the `poker` CLI entry point and configured the PyTorch CPU wheel index.
@@ -223,37 +256,54 @@ The Step 01 MVP specification has been agreed with the user:
 - Step 04 verification: all 21 unit tests passed; Ruff format and lint passed;
   `uv lock --check` resolved 48 packages; `git diff --check` passed; Archgate
   passed all 36 rules.
-- Step 05 implementation: the PokerKit adapter converts every `BetSize` value
+- Step 05 implementation: `BasePlayer.select_action` converts each `BetSize`
   into a legal target using the pot after calling. Targets at least half of the
   actor's remaining stack become all-in. Explicit target amounts remain exact
-  below that threshold. Deterministic tests cover all six sizes, 0.8 POT as a
-  3 BB preflop raise, half-stack and larger all-in triggers, uncontested and
-  showdown payouts, main/side pots, hand ranking, and chip conservation.
+  below that threshold. The PokerKit adapter validates and applies resolved
+  amounts. Deterministic tests cover all six sizes, 0.8 POT as a 3 BB preflop
+  raise, half-stack and larger all-in triggers, uncontested and showdown
+  payouts, main/side pots, hand ranking, and chip conservation.
 - Step 05 verification: all 18 game-engine tests and all 34 unit tests passed;
   Ruff format and lint passed; Archgate passed all 40 rules; `git diff --check`
   passed. Archgate required running the cached CLI through `npx` because it was
   not on PATH.
-- Step 06 implementation: added a core one-hand environment with reset/step,
-  player-specific observations, legal actions, terminal flags, and terminal-only
-  rewards. Rewards are each seat's ending stack minus starting stack, divided by
-  the initial big blind, in UTG, MP, CO, BTN, SB, BB order. Added PokerKit
-  conversion for public table state, the acting player's private hand, per-street
-  action history, and terminal stacks. Recorded core ownership in ARCH-013.
-- Step 06 verification: all 40 unit tests passed; Ruff format and lint passed;
-  Archgate passed all 36 rules; `git diff --check` passed.
+
+- Step 05 architecture refinement: split Core GameRunner from the single-hand engine,
+  added stable UUID v4 player/hand IDs, HumanPlayer and direct-module ModelPlayer,
+  isolated player observations and applied-action history, GameRunner.run_hand,
+  and function-only play_usecase. Recorded the ownership decision in ARCH-013.
+  PPO, the full encoder/model and checkpoints remain pending; the mock-input
+  human-plus-five-model integration is implemented.
+
+- Latest Step 05 refactor (`4602460`): `BasePlayer.select_action` now validates
+  the request, calls the subclass `_select_action_impl`, and resolves bet/raise
+  sizes in its private `_resolve_bet_amount` method. `PublicPlayerState.street_bet`
+  distinguishes current-street bets from cumulative `committed` chips. The
+  PokerKit engine rejects unresolved `BetSize` inputs and applies explicit
+  targets without sizing policy. Model policy traces retain the sampled action
+  index after target resolution. ADR-012, ADR-013, `docs/ARCHITECTURE.md`, and
+  `.rulesync/rules/architecture.md` record this ownership.
+
+- Step 05.5 completed (`09e885f`): `poker play` runs consecutive hands against
+  weighted random players. The CLI displays public table state, legal actions,
+  final results, and hand history without exposing opponents' private cards.
+  `GameRunner` manages physical seating, buy-ins, sit-outs, and dead-button
+  blind rotation for two to six players. Decision and hand results are recorded
+  by the in-memory observer. NumPy is installed and locked for PyTorch.
+- Step 05.5 verification: 179 unit and integration tests passed locally, Ruff
+  passed, and Archgate passed all 42 rules. Integration tests cover CLI gameplay,
+  private-card visibility, successive hands, sit-outs, and heads-up blind and
+  action order. PR #3 contains the implementation.
+- Step 06: the one-hand environment uses BaseGameEngine and returns per-seat
+  terminal chip profit normalized by the initial big blind. Unit and PokerKit
+  integration tests cover episode boundaries, observations, and rewards.
 
 ## Session Handoff
 
 Update these fields at the end of each implementation session:
 
-- Active step: 07 (Steps 01-06 complete; Step 05 is in draft PR #3 and Step 06
-  is in draft PR #4).
-- Work completed this session: implemented the one-hand environment and
-  terminal reward contract, actor-only observation mapping, public action
-  history, and terminal stack results; added ARCH-013 and draft PR #4.
-- Verification evidence: all 40 unit tests passed; Ruff format and lint passed;
-  Archgate passed all 36 rules; `git diff --check` passed.
-- Remaining work: implement self-play experience collection in Step 07.
-- Blockers: none. Git CLI push authentication failed, so the connected GitHub
-  integration was used to publish the Step 05 branch and PR.
-- Next action: define the trajectory and policy interface for Step 07.
+- Next step: 07. Steps 01-06 are implemented; Step 06 is in PR #4.
+- Work completed: aligned the RL environment with the current game engine.
+- Verification evidence: 183 unit and integration tests, Ruff, and all 42
+  Archgate rules passed locally.
+- Remaining work: implement experience collection and model inputs.

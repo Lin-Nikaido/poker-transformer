@@ -21,9 +21,9 @@ globs: ["src/**", "tests/**", "cli/**"]
 ## Clean Architecture Layers
 
 ```
-cli/             <- Presentation layer as CLI.
-application/     <- Use cases: orchestrate core + infra, no framework imports
-core/            <- Domain logic: agents, preprocessors, stores, model_registry, types
+apis/            <- HTTP boundary: FastAPI routers, Pydantic request/response schemas
+application/     <- Function-only use cases: call Core methods and injected I/O ports
+core/            <- GameRunner, players, directly held models, learning state, types and ports
 infrastructure/  <- External I/O: DB sessions, boto3 clients, third-party APIs, File systems
 ```
 
@@ -43,5 +43,17 @@ All I/O -- database, HTTP, external APIs, files -- must be async. FastAPI endpoi
 
 | ADR | Decision |
 | --- | --- |
-| [ARCH-012](docs/adrs/ARCH-012-pokerkit-game-engine.md) | Use PokerKit behind an infrastructure adapter that implements the core game-engine port. |
-| [ARCH-013](docs/adrs/ARCH-013-core-owned-poker-environment.md) | Keep the one-hand environment and normalized terminal rewards in core; adapters expose only the acting player's observation. |
+| [ARCH-012](docs/adrs/ARCH-012-pokerkit-game-engine.md) | Keep player seating and hand lifecycle in the core game contract; adapt PokerKit in infrastructure. |
+| [ARCH-013](docs/adrs/ARCH-013-game-player-and-training-ownership.md) | Keep state in Core, hold nn.Module directly in ModelPlayer, and use application functions only. |
+
+GameRunner owns seating, rotation, and the asynchronous run_hand method that drives
+seated players through one hand; BaseGameEngine executes the poker rules for that
+hand. HumanPlayer uses an async input port. ModelPlayer owns a reference to
+nn.Module and an injected encoder. Future SelfPlayTrainer, RolloutCollector and PPOUpdater belong in Core.
+BasePlayer.select_action validates identity, awaits the subclass's _select_action_impl,
+and resolves betting targets in its private _resolve_bet_amount method. Observations
+expose current street_bet separately from cumulative committed chips. Engines
+validate and execute resolved amounts without applying player sizing policy.
+Model sampling metadata retains the original discrete action index and probability.
+Application has no stateful classes or mutable globals. Inject adapters explicitly
+instead of storing games or models in a global registry.

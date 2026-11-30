@@ -23,6 +23,13 @@ from poker.core.types.primitives import Seat
 from poker.core.types.primitives import Street
 
 
+class BlindPosting(BaseModel):
+    """A public blind posting."""
+
+    seat: Seat
+    amount: ChipAmount
+
+
 class TableState(BaseModel):
     """Game state containing only information visible to every player."""
 
@@ -33,17 +40,12 @@ class TableState(BaseModel):
 
     street: Street
     pot: ChipAmount
-    current_actor: Seat
-    players: tuple[
-        PublicPlayerState,
-        PublicPlayerState,
-        PublicPlayerState,
-        PublicPlayerState,
-        PublicPlayerState,
-        PublicPlayerState,
-    ]
+    current_actor: Seat | None
+    players: tuple[PublicPlayerState, ...] = Field(min_length=2, max_length=6)
     community_cards: tuple[Card, ...] = Field(max_length=5)
     action_history: ActionHistory
+    hand_complete: bool = False
+    blinds: tuple[BlindPosting, ...] = ()
 
 
 class PlayerObservation(BaseModel):

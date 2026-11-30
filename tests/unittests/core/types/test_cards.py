@@ -9,7 +9,26 @@
 
 import pytest
 
+from poker.core.types.cards import Card
 from poker.core.types.cards import CardRank
+from poker.core.types.cards import Suit
+
+
+@pytest.mark.parametrize(
+    ("rank", "suit", "expected"),
+    [
+        (CardRank.ACE, Suit.SPADES, "As"),
+        (CardRank.TEN, Suit.HEARTS, "Th"),
+        (CardRank.DEUCE, Suit.CLUBS, "2c"),
+        (CardRank.KING, Suit.DIAMONDS, "Kd"),
+    ],
+)
+def test_card_string_representation(
+    rank: CardRank,
+    suit: Suit,
+    expected: str,
+) -> None:
+    assert str(Card(rank=rank, suit=suit)) == expected
 
 
 @pytest.mark.parametrize(
@@ -30,5 +49,8 @@ from poker.core.types.cards import CardRank
         (CardRank.ACE, 14),
     ],
 )
-def test_card_rank_to_num(rank: CardRank, expected: int) -> None:
+def test_card_rank_to_num(
+    rank: CardRank,
+    expected: int,
+) -> None:
     assert rank.to_num() == expected

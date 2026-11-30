@@ -13,6 +13,7 @@ from decimal import Decimal
 
 from pydantic import BaseModel
 from pydantic import ConfigDict
+from pydantic import Field
 from pydantic import alias_generators
 
 from poker.core.types.cards import Hand
@@ -32,8 +33,17 @@ class PublicPlayerState(BaseModel):
     seat: Seat
     stack: ChipAmount
     committed: ChipAmount = Decimal("0")
+    street_bet: ChipAmount = Decimal("0")
     is_folded: bool = False
     is_all_in: bool = False
+    showed: bool | None = None
+    shown_hand: Hand | None = None
+    payout: ChipAmount = Decimal("0")
+
+    @property
+    def hand(self) -> Hand | None:
+        """Return the publicly shown hand."""
+        return self.shown_hand if self.showed else None
 
 
 class PlayerState(PublicPlayerState):
@@ -44,7 +54,12 @@ class PlayerState(PublicPlayerState):
         populate_by_name=True,
     )
 
-    hand: Hand | None = None
+    private_hand: Hand | None = Field(default=None, alias="hand", exclude=True)
+
+    @property
+    def hand(self) -> Hand | None:
+        """Return the player's private hand."""
+        return self.private_hand
 
     def get_public_state(self) -> PublicPlayerState:
         """Return public player fields with private cards removed."""

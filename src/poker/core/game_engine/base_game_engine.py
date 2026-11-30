@@ -20,6 +20,19 @@ from poker.core.types.table import TableState
 class BaseGameEngine(ABC):
     """Execute one hand independently of seating and player behavior."""
 
+    def __init__(
+        self,
+        *,
+        seed: int | None = None,
+    ) -> None:
+        """Initialize the engine's seed for independent game randomness."""
+        self._seed = seed
+
+    @property
+    def seed(self) -> int | None:
+        """Return the seed used to initialize this engine."""
+        return self._seed
+
     @abstractmethod
     def get_table_state(self) -> TableState:
         """Return the public table state."""

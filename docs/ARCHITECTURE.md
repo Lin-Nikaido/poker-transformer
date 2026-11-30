@@ -32,7 +32,7 @@ Dependencies point inward: command-line and infrastructure adapters connect to
 application/core contracts; domain logic does not import CLI, application, or
 infrastructure modules. ModelPlayer directly holds its PyTorch `nn.Module` in
 `core/`. Application functions do not retain state in classes, globals, or closures.
-GameRunner, RolloutGameObserver, and future SelfPlayTrainer/PPOUpdater own domain and
+GameRunner, RolloutGameObserver, SelfPlayTrainer, and future PPOUpdater own domain and
 learning state in Core. Application connects their methods with save/report ports.
 Inject dependencies explicitly; do not introduce shared mutable game registries.
 Define project-specific exceptions in `core/types/exceptions.py`.
@@ -77,21 +77,27 @@ Terminal rewards are each player's chip profit divided by the initial big blind.
 ## Training ownership and remaining work
 
 The planned `poker learn` command calls a function-only `learn_usecase`. Core
-`SelfPlayTrainer` will hold the learner ModelPlayer and training counters and run
-one current learner against five frozen opponents; `RolloutGameObserver`
+`SelfPlayTrainer` holds the learner and training counters and runs
+one learner against five injected opponents; `RolloutGameObserver`
 collects the learner's trajectory through the existing observer contract;
 `PPOUpdater` will update the same `learner.model` parameters. The first opponents
 are random, and later opponents use a distinct frozen copy from the previous
 epoch. Application functions handle checkpoint I/O and reporting via injected
-ports. The trainer, updater, actual encoder/Transformer/value head, checkpoint
+ports. The updater, actual encoder/Transformer/value head, checkpoint
 handling, the `learn` CLI, and trained-model play are still roadmap work.
 
 For each training hand, `SelfPlayTrainer` creates a fresh 100 BB game and calls
 `GameRunner.run_hand` with a `RolloutGameObserver`. The runner requests and
 applies each player's decision, then notifies the observer. The observer keeps
 the learner's decisions in order and attaches its terminal reward from
-`HandResult`. The trainer passes collected trajectories to `PPOUpdater` and
-creates the next epoch's independent frozen opponent model after updates.
+`HandResult`. Passing trajectories to `PPOUpdater` and creating frozen opponents
+remain future work. `CollectionSeeds` derives distinct engine, seat, and player
+seeds for training and evaluation from a root. The composition boundary distributes
+these seeds when constructing the engine, players, and trainer; it must create
+separate instances for evaluation. The trainer receives only its seat seed and
+does not derive or validate engine seeds. The engine is reused sequentially with
+fresh hand state and its own deck random stream. PokerKit state setup still
+consumes global random state before the adapter replaces the deck.
 
 The `poker play` CLI supports one human against five random players across hands.
 

@@ -7,10 +7,13 @@
 
 from __future__ import annotations
 
+from collections import deque
 from decimal import Decimal
+from random import Random
 
 from pokerkit import Automation
 from pokerkit import Card as PokerKitCard
+from pokerkit import Deck
 from pokerkit import NoLimitTexasHoldem
 from pokerkit.state import BlindOrStraddlePosting
 from pokerkit.state import ChipsPushing
@@ -50,7 +53,13 @@ SUITS = {
 class PokerKitGameEngine(BaseGameEngine):
     """Execute a six-max hand without owning players or rotating the button."""
 
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        *,
+        seed: int | None = None,
+    ) -> None:
+        super().__init__(seed=seed)
+        self._random = Random(seed)
         self._state: State | None = None
         self._history = ActionHistory()
         self._folded: set[Seat] = set()
@@ -100,7 +109,9 @@ class PokerKitGameEngine(BaseGameEngine):
         # PokerKit reverses the blind vector for heads-up games.
         raw_blinds = blinds[::-1] if len(blinds) == 2 else blinds
         state = NoLimitTexasHoldem.create_state(
-            automations=AUTOMATIONS,
+            automations=tuple(
+                a for a in AUTOMATIONS if a != Automation.HOLE_DEALING
+            ),
             ante_trimming_status=True,
             raw_antes=Decimal("0"),
             raw_blinds_or_straddles=raw_blinds,
@@ -111,6 +122,11 @@ class PokerKitGameEngine(BaseGameEngine):
             ),
             player_count=len(native_seats),
         )
+        cards = list(Deck.STANDARD.value)
+        self._random.shuffle(cards)
+        state.deck_cards = deque(cards)
+        while state.can_deal_hole():
+            state.deal_hole()
         self._state = state
         self._native_seats = native_seats
         self._public_seats = public_seats

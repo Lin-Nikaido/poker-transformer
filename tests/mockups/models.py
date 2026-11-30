@@ -54,7 +54,7 @@ class MockModel(nn.Module):
         self,
         inputs: EncodedObservation,
     ) -> Tensor:
-        return self.logits + inputs.private_cards.sum() * 0
+        return self.logits + inputs.matrix.sum() * 0
 
 
 def make_request(*, legal_kinds: tuple[ActionKind, ...]) -> DecisionRequest:

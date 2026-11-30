@@ -6,31 +6,51 @@
 #
 # For internal use only.
 # developer team.
-"""Structured tensors consumed by a poker policy."""
+"""Fixed-width action vectors and player observation sequences."""
 
+import torch
 from pydantic import BaseModel
 from pydantic import ConfigDict
 from torch import Tensor
 
 
-class EncodedObservation(BaseModel):
-    """Categorical, numeric, and mask inputs for one observation."""
+class EncodedAction(BaseModel):
+    """One history action or the current decision in a common vector layout."""
 
     model_config = ConfigDict(frozen=True, arbitrary_types_allowed=True)
 
-    private_cards: Tensor
-    community_cards: Tensor
-    observer_seat: Tensor
+    cards: Tensor
+    position: Tensor
     street: Tensor
-    current_actor: Tensor
     pot: Tensor
-    hand_complete: Tensor
     stacks: Tensor
-    seat_mask: Tensor
-    player_amounts: Tensor
-    player_flags: Tensor
-    shown_cards: Tensor
-    blinds: Tensor
-    history_categories: Tensor
-    history_amounts: Tensor
-    history_mask: Tensor
+    folded: Tensor
+    all_in: Tensor
+    action: Tensor
+    amount: Tensor
+
+    @property
+    def vector(self) -> Tensor:
+        """Return the 243 features in model input order."""
+        return torch.cat(
+            (
+                self.cards,
+                self.position,
+                self.street,
+                self.pot,
+                self.stacks,
+                self.folded,
+                self.all_in,
+                self.action,
+                self.amount,
+            )
+        )
+
+
+class EncodedObservation(BaseModel):
+    """Chronological action vectors and a validity mask."""
+
+    model_config = ConfigDict(frozen=True, arbitrary_types_allowed=True)
+
+    matrix: Tensor
+    mask: Tensor

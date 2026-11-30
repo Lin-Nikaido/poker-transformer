@@ -131,7 +131,7 @@ class InvalidModel(nn.Module):
         self,
         inputs: EncodedObservation,
     ) -> torch.Tensor:
-        return self.output + inputs.private_cards.sum() * 0
+        return self.output + inputs.matrix.sum() * 0
 
 
 @pytest.mark.parametrize(

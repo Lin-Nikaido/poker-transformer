@@ -53,7 +53,7 @@ class FoldModel(nn.Module):
         inputs: EncodedObservation,
     ) -> Tensor:
         logits = torch.full((15,), -1000.0)
-        logits[0] = inputs.private_cards.sum() * 0
+        logits[0] = inputs.matrix.sum() * 0
         return logits
 
 

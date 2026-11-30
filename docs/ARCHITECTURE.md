@@ -134,27 +134,42 @@ Cross-boundary tests belong under `tests/integration/`. See
 
 ## Observation encoding
 
-`ObservationEncoder` implements `BaseObservationEncoder` and returns the same
-`EncodedObservation` for a decision snapshot during inference or replayed
-training. It reads only the observing player's hand and the public table.
-Card IDs are 1 through 52 in rank-major order (2 through ace; clubs, diamonds,
-hearts, spades); zero means no card. Seat IDs are 1 through 6 in UTG, MP, CO,
-BTN, SB, BB order; zero means absent. Street and action-kind IDs follow their
-respective enum order starting at one; zero is reserved for padding. Bet-size
-IDs follow `BetSize` order starting at one, with zero for no size.
+`ObservationEncoder` converts a six-player `PlayerObservation` into the same
+`EncodedObservation` used by inference and future training. It returns a
+`float32` matrix of shape `[128, 243]` and a boolean validity mask of length
+128. The most recent 127 history actions are retained in chronological order,
+followed by one current-decision row. Remaining rows are zero-padded at the
+end. The mask is true for real rows, including the current-decision row.
 
-The input has two private card IDs, five padded community card IDs, the observer
-seat, current actor, street, pot, and hand-complete flag. Six seat-ordered stack
-values are dedicated inputs; a seat mask distinguishes an absent seat from a
-zero stack. Seat-ordered public fields include committed chips, current street
-bet, payout, folded/all-in/showed flags, visible shown cards, and blind amounts.
-Amounts use the chip units in the observation. Opponent cards are encoded only
-when publicly shown.
+Each `EncodedAction.vector` has the following fixed layout:
 
-History is chronological across streets. Each of 128 rows contains street,
-actor, action-kind, and optional bet-size IDs, with a separate action amount.
-Long histories retain the most recent 128 entries. Short histories are padded
-at the end with zeroes; the boolean mask is true for real entries. Future-street
-history and board cards beyond the current street are rejected. The model must
-apply the history mask; it is distinct from the 15-action legal mask applied by
-`ModelPlayer`. Transformer computation, values and PPO updates are future work.
+| Columns | Features |
+| --- | --- |
+| 0-51 | Own two cards as a 52-card multi-hot vector |
+| 52-103 | Flop cards as a 52-card multi-hot vector |
+| 104-155 | Turn card as a 52-card one-hot vector |
+| 156-207 | River card as a 52-card one-hot vector |
+| 208-213 | Acting position, one-hot in UTG, MP, CO, BTN, SB, BB order |
+| 214-217 | Action street, one-hot in preflop, flop, turn, river order |
+| 218 | Current pot |
+| 219-224 | Current stacks in UTG, MP, CO, BTN, SB, BB order |
+| 225-230 | Current folded flags in the same position order |
+| 231-236 | Current all-in flags in the same position order |
+| 237-241 | Action, one-hot in fold, check, bet, call, raise order |
+| 242 | Applied action amount |
+
+Card order is rank-major (2 through ace; clubs, diamonds, hearts, spades).
+The flop is a set; turn and river retain their reveal order. Every real row
+uses the current observation's visible cards, pot, stacks, and flags. History
+rows identify the historical actor and street; the final decision row uses the
+observer's position and current street, with action and amount set to zero.
+Thus history rows are not historical state snapshots and must not be used to
+predict decisions at those historical timestamps. Amounts use observation chip
+units; call amounts are additional chips while bet and raise amounts are
+street-total targets, matching the applied action history.
+
+The encoder rejects missing or duplicate positions, future-street history, and
+board cards beyond the current street. It never reads opponents' hidden cards.
+The history validity mask differs from the 15-action legal mask applied by
+`ModelPlayer`. Transformer computation, values, PPO updates, and support for
+fewer than six seated players remain future work.

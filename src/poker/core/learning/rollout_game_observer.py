@@ -6,7 +6,6 @@ from decimal import Decimal
 from uuid import UUID
 
 from poker.core.actions.action_options import get_action_mask
-from poker.core.environment.rewards import calculate_terminal_rewards
 from poker.core.ports.game_observer import BaseGameObserver
 from poker.core.types.actions import Action
 from poker.core.types.decisions import DecisionRequest
@@ -74,18 +73,23 @@ class RolloutGameObserver(BaseGameObserver):
         """Attach the learner's terminal chip-profit reward to its decisions."""
         if result.hand_id in self._completed:
             raise ValueError("The hand trajectory is already complete")
-        rewards = calculate_terminal_rewards(
-            hand_result=result,
-            initial_big_blind=self._initial_big_blind,
-        )
-        if self._learner_id not in rewards:
-            raise ValueError("The learner did not participate in this hand")
+        reward = self._calculate_terminal_reward(result=result)
         self._trajectories.append(
             HandTrajectory(
                 hand_id=result.hand_id,
                 player_id=self._learner_id,
                 decisions=tuple(self._pending.pop(result.hand_id, [])),
-                terminal_reward=rewards[self._learner_id],
+                terminal_reward=reward,
             )
         )
         self._completed.add(result.hand_id)
+
+    def _calculate_terminal_reward(
+        self,
+        *,
+        result: HandResult,
+    ) -> Decimal:
+        for player in result.players:
+            if player.player_id == self._learner_id:
+                return player.net_profit / self._initial_big_blind
+        raise ValueError("The learner did not participate in this hand")

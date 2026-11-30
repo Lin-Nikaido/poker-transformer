@@ -15,6 +15,25 @@ from tests.mockups.ids import mock_uuid
 from tests.mockups.models import make_request
 
 
+@pytest.mark.parametrize(
+    "blind", [Decimal("0"), Decimal("-1"), Decimal("NaN"), Decimal("Infinity")]
+)
+def test_rejects_invalid_initial_big_blind(blind: Decimal) -> None:
+    with pytest.raises(ValueError, match="finite and positive"):
+        RolloutGameObserver(learner_id=mock_uuid(4), initial_big_blind=blind)
+
+
+@pytest.mark.asyncio
+async def test_rejects_hand_without_learner() -> None:
+    observer = RolloutGameObserver(
+        learner_id=mock_uuid(99), initial_big_blind=Decimal("1")
+    )
+    result = await make_game(engine=MockGameEngine()).run_hand()
+    with pytest.raises(ValueError, match="did not participate"):
+        await observer.on_hand_end(result=result)
+    assert observer.trajectories == ()
+
+
 @pytest.mark.asyncio
 async def test_collects_only_learner_decisions_and_terminal_reward() -> None:
     game = make_game(engine=MockGameEngine())

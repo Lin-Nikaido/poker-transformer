@@ -11,6 +11,7 @@ from decimal import Decimal
 import pytest
 
 from poker.application.play.play_usecase import play_usecase
+from poker.core.environment.rewards import calculate_terminal_rewards
 from poker.core.game_runner.game_runner import GameRunner
 from poker.core.players.human_player import HumanPlayer
 from poker.core.players.model_player import ModelPlayer
@@ -58,6 +59,12 @@ async def test_human_and_five_models_share_engine_and_preserve_identity_across_h
         == 6
     )
     assert first.players[5].net_profit == Decimal("0.5")
+    rewards = calculate_terminal_rewards(
+        hand_result=first, initial_big_blind=Decimal("1")
+    )
+    assert rewards[model_players[3].player_id] == Decimal("-0.5")
+    assert rewards[model_players[4].player_id] == Decimal("0.5")
+    assert sum(rewards.values()) == 0
     assert recorder.decisions[0][1].policy_trace is None
     assert all(
         decision.policy_trace is not None

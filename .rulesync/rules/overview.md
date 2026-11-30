@@ -74,6 +74,18 @@ Primary documents:
 - Structure first. Implementation second.
 - Do not solve a local problem by introducing a global inconsistency.
 
+## Learning architecture
+
+- `learn_usecase` connects Core training to injected checkpoint and reporting ports.
+- `SelfPlayTrainer` manages the learner, opponents, epochs, and repeated hands.
+- `GameRunner.run_hand` runs both interactive play and training hands through
+  the existing player and game-engine contracts.
+- `RolloutGameObserver` implements `BaseGameObserver` and collects learner
+  decisions and terminal rewards from each hand result.
+- `PPOUpdater` updates the learner model from collected trajectories. Training
+  starts against random opponents and then uses an independent frozen copy from
+  the previous epoch. Each training hand starts at 100 BB per player.
+
 
 ## Workflow
 

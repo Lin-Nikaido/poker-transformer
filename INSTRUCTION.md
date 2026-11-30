@@ -51,8 +51,8 @@ The Step 01 MVP specification has been agreed with the user:
   sampling generator. No mandatory Policy wrapper owns the module.
 - GameRunner.run_hand is shared by play and future rollout collection. Application
   play_usecase only calls that method and passes injected observers through.
-- Future Core SelfPlayTrainer owns the learner and training counters;
-  RolloutCollector gathers learner-local experience, and PPOUpdater updates the
+- Future Core SelfPlayTrainer owns the learner and training counters and runs hands;
+  RolloutGameObserver gathers learner-local experience, and PPOUpdater updates the
   same learner.model instance. Frozen opponent weights are independent copies.
 - Planned CLI names are `learn` and `play`. Complete play uses one human and five
   model players; a random baseline is a pre-training smoke test.
@@ -294,16 +294,17 @@ The Step 01 MVP specification has been agreed with the user:
   passed, and Archgate passed all 42 rules. Integration tests cover CLI gameplay,
   private-card visibility, successive hands, sit-outs, and heads-up blind and
   action order. PR #3 contains the implementation.
-- Step 06: the one-hand environment uses BaseGameEngine and returns per-seat
-  terminal chip profit normalized by the initial big blind. Unit and PokerKit
-  integration tests cover episode boundaries, observations, and rewards.
+- Step 06: GameRunner drives the one-hand episode and notifies its observer.
+  Terminal rewards use each player's HandResult profit divided by the initial
+  big blind. Unit and PokerKit integration tests cover observations and rewards.
 
 ## Session Handoff
 
 Update these fields at the end of each implementation session:
 
 - Next step: 07. Steps 01-06 are implemented; Step 06 is in PR #4.
-- Work completed: aligned the RL environment with the current game engine.
-- Verification evidence: 183 unit and integration tests, Ruff, and all 42
-  Archgate rules passed locally.
+- Work completed: unified hand execution with GameRunner and reward calculation
+  with its existing HandResult; RolloutGameObserver remains Step 07 work.
+- Verification evidence: 159 unit tests, 25 integration tests, Ruff, and all
+  42 Archgate rules passed locally.
 - Remaining work: implement experience collection and model inputs.

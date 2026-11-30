@@ -32,7 +32,7 @@ Dependencies point inward: command-line and infrastructure adapters connect to
 application/core contracts; domain logic does not import CLI, application, or
 infrastructure modules. ModelPlayer directly holds its PyTorch `nn.Module` in
 `core/`. Application functions do not retain state in classes, globals, or closures.
-GameRunner and future SelfPlayTrainer/RolloutCollector/PPOUpdater objects own domain and
+GameRunner and future SelfPlayTrainer/RolloutGameObserver/PPOUpdater objects own domain and
 learning state in Core. Application connects their methods with save/report ports.
 Inject dependencies explicitly; do not introduce shared mutable game registries.
 Define project-specific exceptions in `core/types/exceptions.py`.
@@ -66,24 +66,32 @@ Action selection applies a legal mask to 15 logits and preserves sampling metada
 lifecycle. `play_usecase` is a thin asynchronous function that delegates to this method.
 `TableState` is the shared contract for public table information and CLI
 rendering. `PlayerObservation` combines it with the acting player's private hand.
-`BaseGameObserver` records each applied decision for uses such as training. Its
-record contains the decision request, selected decision including any policy
-trace, and applied action. Player-local records are not public game output.
+`BaseGameObserver` defines notifications for applied decisions and completed
+hands. Each decision notification contains the request, selected decision
+including any policy trace, and applied action. Player-local records are not
+public game output.
 
-`PokerEnvironment` uses the same engine contract for fresh six-player RL hands.
-It exposes the acting player's observation and returns normalized per-seat
-chip-profit rewards when the hand ends.
+Learning uses `GameRunner.run_hand` and an observer for fresh six-player RL hands.
+Terminal rewards are each player's chip profit divided by the initial big blind.
 
 ## Training ownership and remaining work
 
 The planned `poker learn` command calls a function-only `learn_usecase`. Core
-`SelfPlayTrainer` will hold the learner ModelPlayer and training counters;
-`RolloutCollector` will collect one current learner against five frozen opponents;
+`SelfPlayTrainer` will hold the learner ModelPlayer and training counters and run
+one current learner against five frozen opponents; `RolloutGameObserver` will
+collect the learner's trajectory through the existing observer contract;
 `PPOUpdater` will update the same `learner.model` parameters. The first opponents
 are random, and later opponents use a distinct frozen copy from the previous
 epoch. Application functions handle checkpoint I/O and reporting via injected
 ports. These components, the actual encoder/Transformer/value head, checkpoint
 handling, the `learn` CLI, and trained-model play are still roadmap work.
+
+For each training hand, `SelfPlayTrainer` creates a fresh 100 BB game and calls
+`GameRunner.run_hand` with a `RolloutGameObserver`. The runner requests and
+applies each player's decision, then notifies the observer. The observer keeps
+the learner's decisions in order and attaches its terminal reward from
+`HandResult`. The trainer passes collected trajectories to `PPOUpdater` and
+creates the next epoch's independent frozen opponent model after updates.
 
 The `poker play` CLI supports one human against five random players across hands.
 

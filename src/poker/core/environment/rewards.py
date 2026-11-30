@@ -3,20 +3,20 @@
 """Per-hand reward calculation."""
 
 from decimal import Decimal
+from uuid import UUID
 
-from poker.core.types.hand_result import HandResult
+from poker.core.types.game import HandResult
 
 
 def calculate_terminal_rewards(
     *,
     hand_result: HandResult,
-) -> tuple[Decimal, Decimal, Decimal, Decimal, Decimal, Decimal]:
-    """Return each seat's stack change normalized by the initial big blind."""
-    return tuple(
-        (final - starting) / hand_result.initial_big_blind
-        for starting, final in zip(
-            hand_result.starting_stacks,
-            hand_result.final_stacks,
-            strict=True,
-        )
-    )
+    initial_big_blind: Decimal,
+) -> dict[UUID, Decimal]:
+    """Return each player's chip profit normalized by the initial big blind."""
+    if not initial_big_blind.is_finite() or initial_big_blind <= 0:
+        raise ValueError("The initial big blind must be finite and positive")
+    return {
+        player.player_id: player.net_profit / initial_big_blind
+        for player in hand_result.players
+    }

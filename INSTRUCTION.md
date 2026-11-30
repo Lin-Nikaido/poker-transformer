@@ -144,7 +144,7 @@ The Step 01 MVP specification has been agreed with the user:
   Share the encoder with inference. Define and test padding, masking, and
   history-length handling. Dependencies: 07.
 
-- [ ] **09. Implement the minimal Transformer policy.**
+- [x] **09. Implement the minimal Transformer policy.**
   Produce action distributions, the agreed bet-size representation, and value
   estimates if required by the selected algorithm. Consume the full encoded
   observation, including the six seat-ordered stack inputs from Step 08. Verify
@@ -335,3 +335,4 @@ The Step 01 MVP specification has been agreed with the user:
 - Step 09 local verification: Ruff format and lint passed; 181 unit tests and
   26 integration tests passed; Archgate passed all 42 rules. The model processes
   one observation per call; batched PPO updates remain to be designed in Step 11.
+- Step 09 implementation is in draft PR [#9](https://github.com/Lin-Nikaido/poker-transformer/pull/9). Check its latest CI before merge.

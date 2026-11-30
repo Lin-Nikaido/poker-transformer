@@ -26,6 +26,10 @@ PokerKitGameEngine implements it in infrastructure.
 The engine owns native cards, stacks, legal transitions, and payouts. GameRunner reads
 snapshots through that contract rather than duplicating native rules.
 
+Learning uses GameRunner.run_hand and BaseGameObserver for each one-hand episode.
+Terminal rewards are computed from the existing HandResult by dividing each
+player's net chip profit by the initial big blind. Intermediate rewards are zero.
+
 BasePlayer owns asynchronous `select_action`: validate the player identity, await
 the subclass's `_select_action_impl`, and resolve betting targets through the private
 `_resolve_bet_amount` method. Subclasses implement `_select_action_impl` and inherit
@@ -62,11 +66,12 @@ async def play_usecase(*, game_runner: GameRunner) -> HandResult:
 ```
 
 For later learning steps, Core SelfPlayTrainer will hold the learner ModelPlayer,
-training counters, and frozen opponents. Core RolloutCollector will generate games
-and collect player-local trajectories. Core PPOUpdater will hold optimizer state
+training counters, and frozen opponents, and run hands through GameRunner.
+RolloutGameObserver implements BaseGameObserver and collects learner-local
+trajectories. Core PPOUpdater will hold optimizer state
 and update the same learner.model instance. Application learn_usecase will call
-these methods and injected save/report ports. These learning components are design
-commitments, not implemented PPO functionality in this change.
+these methods and injected save/report ports. The trainer and updater remain design
+commitments; PPO functionality is not implemented in this change.
 
 ## Implementation Boundary
 

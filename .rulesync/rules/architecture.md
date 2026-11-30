@@ -49,7 +49,14 @@ All I/O -- database, HTTP, external APIs, files -- must be async. FastAPI endpoi
 GameRunner owns seating, rotation, and the asynchronous run_hand method that drives
 seated players through one hand; BaseGameEngine executes the poker rules for that
 hand. HumanPlayer uses an async input port. ModelPlayer owns a reference to
-nn.Module and an injected encoder. Future SelfPlayTrainer, RolloutCollector and PPOUpdater belong in Core.
+nn.Module and an injected encoder. RolloutGameObserver and future SelfPlayTrainer
+and PPOUpdater belong in Core.
+SelfPlayTrainer runs GameRunner.run_hand with a RolloutGameObserver, a concrete
+BaseGameObserver that collects learner decisions and attaches terminal rewards.
+PPOUpdater updates the learner model. The first opponents are random; subsequent
+epochs use an independent frozen copy from the previous epoch. Each training
+hand starts with fresh 100 BB stacks. Terminal reward is net chip profit divided
+by the initial big blind; intermediate rewards are zero.
 BasePlayer.select_action validates identity, awaits the subclass's _select_action_impl,
 and resolves betting targets in its private _resolve_bet_amount method. Observations
 expose current street_bet separately from cumulative committed chips. Engines
@@ -57,4 +64,3 @@ validate and execute resolved amounts without applying player sizing policy.
 Model sampling metadata retains the original discrete action index and probability.
 Application has no stateful classes or mutable globals. Inject adapters explicitly
 instead of storing games or models in a global registry.
-

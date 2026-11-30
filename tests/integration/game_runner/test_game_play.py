@@ -12,6 +12,7 @@ import pytest
 
 from poker.application.play.play_usecase import play_usecase
 from poker.core.game_runner.game_runner import GameRunner
+from poker.core.learning.rollout_game_observer import RolloutGameObserver
 from poker.core.players.human_player import HumanPlayer
 from poker.core.players.model_player import ModelPlayer
 from poker.core.types.primitives import Seat
@@ -58,6 +59,8 @@ async def test_human_and_five_models_share_engine_and_preserve_identity_across_h
         == 6
     )
     assert first.players[5].net_profit == Decimal("0.5")
+    assert first.players[4].net_profit == Decimal("-0.5")
+    assert sum(player.net_profit for player in first.players) == 0
     assert recorder.decisions[0][1].policy_trace is None
     assert all(
         decision.policy_trace is not None
@@ -80,3 +83,36 @@ async def test_human_and_five_models_share_engine_and_preserve_identity_across_h
     )
     assert sum(player.net_profit for player in second.players) == 0
     assert model.training is False
+
+
+@pytest.mark.asyncio
+async def test_rollout_observer_collects_model_decision_from_real_hand(
+    mock_encoder: MockEncoder,
+) -> None:
+    game = GameRunner(engine=PokerKitGameEngine())
+    model = FoldModel().eval()
+    players = [
+        ModelPlayer(model=model, encoder=mock_encoder, seed=index)
+        for index in range(6)
+    ]
+    for index, player in enumerate(players):
+        game.seat_player(player=player, table_seat=index)
+    observer = RolloutGameObserver(
+        learner_id=players[4].player_id, initial_big_blind=Decimal("1")
+    )
+    result = await game.run_hand(observer=observer)
+
+    trajectory = observer.trajectories[0]
+    assert trajectory.hand_id == result.hand_id
+    assert trajectory.player_id == players[4].player_id
+    assert trajectory.terminal_reward == Decimal("-0.5")
+    assert len(trajectory.decisions) == 1
+    decision = trajectory.decisions[0]
+    assert decision.request.player_id == players[4].player_id
+    assert decision.decision.policy_trace is not None
+    assert decision.decision.policy_trace.action_index == 0
+    assert decision.action_mask[0]
+    assert all(
+        player.hand is None
+        for player in decision.request.observation.public_state.players
+    )

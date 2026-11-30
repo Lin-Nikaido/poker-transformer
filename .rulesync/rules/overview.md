@@ -19,11 +19,10 @@ Poker AI transformer model develop
 
 ```
 src/poker/
-  cli/              # Typer command-line boundary
-  application/      # Training, inference, and evaluation use cases
-  core/             # Poker domain types, rules, policies, and algorithms
-  infrastructure/   # Game engine, checkpoint, and external adapters
-  config/           # Configuration loading and validation
+  cli/              # Typer CLI as presentation layer.
+  application/      # Use-case orchestration (chat, analysis, cms, dashboard, features, user, validation)
+  core/             # Domain logic: agents, preprocessors, stores, types
+  infrastructure/   # External clients, DB connections, session service
 tests/
   unittests/        # Fast unit tests, mirroring src/ layer structure
   integration/      # End-to-end tests against real or mocked services
@@ -58,8 +57,9 @@ Primary documents:
 ## Working rules
 
 1. Do not implement based only on local assumptions.
-2. Check the relevant document in `/docs` before changing code.
-3. Read `/docs/CODING_RULES.md` and follow its **Coding Guide**
+2. Check the relevant document in `docs` before changing code.
+   1. Read `docs/ARCHITECTURE.md` and understand architecture about this project.
+   2. Read `docs/CODING_RULES.md` and follow its **Coding Guide**
 3. Follow existing architecture and coding rules.
 4. Prefer minimal, consistent changes over broad rewrites.
 5. Do not bypass existing abstractions.
@@ -67,13 +67,24 @@ Primary documents:
 7. When changing behavior, update tests accordingly.
 8. When adding new behavior, follow the existing test structure.
 9. Keep unit tests independent from LocalStack, real AWS, Microsoft 365, Box, Azure, Google APIs, and repository secrets.
-10. Mark real cloud integration tests with `real_aws`; mark ECS dispatch tests with both `real_aws` and `ecs`.
 
 
 ## General principle
 
 - Structure first. Implementation second.
 - Do not solve a local problem by introducing a global inconsistency.
+
+## Learning architecture
+
+- `learn_usecase` connects Core training to injected checkpoint and reporting ports.
+- `SelfPlayTrainer` manages the learner, opponents, epochs, and repeated hands.
+- `GameRunner.run_hand` runs both interactive play and training hands through
+  the existing player and game-engine contracts.
+- `RolloutGameObserver` implements `BaseGameObserver` and collects learner
+  decisions and terminal rewards from each hand result.
+- `PPOUpdater` updates the learner model from collected trajectories. Training
+  starts against random opponents and then uses an independent frozen copy from
+  the previous epoch. Each training hand starts at 100 BB per player.
 
 
 ## Workflow

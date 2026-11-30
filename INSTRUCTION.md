@@ -212,7 +212,8 @@ The Step 01 MVP specification has been agreed with the user:
   05.5 are in
   PR [#3](https://github.com/Lin-Nikaido/poker-transformer/pull/3) from
   `feat/step-05-mvp-game-rules`.
-- Step 06 is implemented in PR [#4](https://github.com/Lin-Nikaido/poker-transformer/pull/4).
+- Step 06 was merged in PR [#4](https://github.com/Lin-Nikaido/poker-transformer/pull/4)
+  into `feat/step-05-mvp-game-rules` (merge commit `34ef5ce`).
 - Next step: finish Step 07, including the training-side collection driver and
   separation of training and evaluation seeds and games.
 - Step 05 action-size interpretation: `BasePlayer.select_action` resolves each
@@ -298,7 +299,7 @@ The Step 01 MVP specification has been agreed with the user:
 - Step 06: GameRunner drives the one-hand episode and notifies its observer.
   Terminal rewards use each player's HandResult profit divided by the initial
   big blind. Unit and PokerKit integration tests cover observations and rewards.
-- Step 07 in progress in PR #4: `RolloutGameObserver` implements
+- Step 07 partially implemented in merged PR #4: `RolloutGameObserver` implements
   `BaseGameObserver`, retains only learner decisions in hand/revision order,
   including legal masks, selected and applied actions, and available policy
   traces, then associates terminal net-chip-profit reward with the completed
@@ -317,7 +318,7 @@ The Step 01 MVP specification has been agreed with the user:
 
 Update these fields at the end of each implementation session:
 
-- Next step: finish 07. Steps 01-06 are implemented; PR #4 also begins Step 07.
+- Next step: finish 07. Steps 01-06 are complete; merged PR #4 also begins Step 07.
 - Work completed: unified hand execution and rewards with existing contracts;
   implemented learner-local trajectory collection through RolloutGameObserver.
 - Verification evidence: 162 unit tests, 26 integration tests, Ruff, and all

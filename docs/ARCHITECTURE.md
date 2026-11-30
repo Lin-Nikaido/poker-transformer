@@ -83,7 +83,7 @@ collects the learner's trajectory through the existing observer contract;
 `PPOUpdater` will update the same `learner.model` parameters. The first opponents
 are random, and later opponents use a distinct frozen copy from the previous
 epoch. Application functions handle checkpoint I/O and reporting via injected
-ports. The updater, actual encoder/Transformer/value head, checkpoint
+ports. The updater, Transformer/value head, checkpoint
 handling, the `learn` CLI, and trained-model play are still roadmap work.
 
 For each training hand, `SelfPlayTrainer` creates a fresh 100 BB game and calls
@@ -131,3 +131,30 @@ Cross-boundary tests belong under `tests/integration/`. See
 | --- | --- |
 | [ARCH-012](adrs/ARCH-012-pokerkit-game-engine.md) | Keep seating, hand lifecycle, and bet sizing in the core game contract; adapt PokerKit in infrastructure. |
 | [ARCH-013](adrs/ARCH-013-game-player-and-training-ownership.md) | Keep GameRunner, players, and learning state in Core; directly hold models in ModelPlayer and expose function-only application use cases. |
+
+## Observation encoding
+
+`ObservationEncoder` implements `BaseObservationEncoder` and returns the same
+`EncodedObservation` for a decision snapshot during inference or replayed
+training. It reads only the observing player's hand and the public table.
+Card IDs are 1 through 52 in rank-major order (2 through ace; clubs, diamonds,
+hearts, spades); zero means no card. Seat IDs are 1 through 6 in UTG, MP, CO,
+BTN, SB, BB order; zero means absent. Street and action-kind IDs follow their
+respective enum order starting at one; zero is reserved for padding. Bet-size
+IDs follow `BetSize` order starting at one, with zero for no size.
+
+The input has two private card IDs, five padded community card IDs, the observer
+seat, current actor, street, pot, and hand-complete flag. Six seat-ordered stack
+values are dedicated inputs; a seat mask distinguishes an absent seat from a
+zero stack. Seat-ordered public fields include committed chips, current street
+bet, payout, folded/all-in/showed flags, visible shown cards, and blind amounts.
+Amounts use the chip units in the observation. Opponent cards are encoded only
+when publicly shown.
+
+History is chronological across streets. Each of 128 rows contains street,
+actor, action-kind, and optional bet-size IDs, with a separate action amount.
+Long histories retain the most recent 128 entries. Short histories are padded
+at the end with zeroes; the boolean mask is true for real entries. Future-street
+history and board cards beyond the current street are rejected. The model must
+apply the history mask; it is distinct from the 15-action legal mask applied by
+`ModelPlayer`. Transformer computation, values and PPO updates are future work.

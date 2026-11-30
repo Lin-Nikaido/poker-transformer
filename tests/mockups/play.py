@@ -21,6 +21,7 @@ from poker.core.types.actions import Action
 from poker.core.types.actions import ActionKind
 from poker.core.types.decisions import DecisionRequest
 from poker.core.types.decisions import PlayerDecision
+from poker.core.types.encoded_observation import EncodedObservation
 from poker.core.types.game import HandResult
 
 
@@ -49,10 +50,10 @@ class FoldInput(BaseActionSource):
 class FoldModel(nn.Module):
     def forward(
         self,
-        inputs: Tensor,
+        inputs: EncodedObservation,
     ) -> Tensor:
         logits = torch.full((15,), -1000.0)
-        logits[0] = inputs.sum() * 0
+        logits[0] = inputs.private_cards.sum() * 0
         return logits
 
 

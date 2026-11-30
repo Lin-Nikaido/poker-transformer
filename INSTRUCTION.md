@@ -214,8 +214,8 @@ The Step 01 MVP specification has been agreed with the user:
   `feat/step-05-mvp-game-rules`.
 - Step 06 was merged in PR [#4](https://github.com/Lin-Nikaido/poker-transformer/pull/4)
   into `feat/step-05-mvp-game-rules` (merge commit `34ef5ce`).
-- Step 07 collection is implemented in PR [#7](https://github.com/Lin-Nikaido/poker-transformer/pull/7).
-  Next: Step 08, observation and history encoding.
+- Step 07 collection was merged into `dev` in PR [#7](https://github.com/Lin-Nikaido/poker-transformer/pull/7) at `7a56bc2`. Its final head `fc2f585` passed all six CI checks.
+- Step 08 observation and history encoding is implemented locally; PR and CI verification are pending.
 - Step 05 action-size interpretation: `BasePlayer.select_action` resolves each
   pot fraction against the total pot after calling, then adds the actor's
   current street bet and call amount. Size-based targets are clamped to legal
@@ -317,26 +317,15 @@ The Step 01 MVP specification has been agreed with the user:
 
 ## Session Handoff
 
-- Step 07 collection driver is in draft PR #7 on
-  `feat/step-07-self-play-collection`; CI verification is pending.
-  `SelfPlayTrainer` runs fresh six-player 100 BB hands, retains episode order,
-  and collects learner trajectories with `RolloutGameObserver`. `CollectionSeeds`
-  derives distinct engine, seat, and player seeds for training and evaluation.
-  The trainer receives only its own seat seed; callers construct and seed the
-  engine and players independently. The future CLI will compose these objects.
-- Callers must create separate evaluation players and engine; player RNG seeds
-  and state are not yet checkpointed. PokerKit state initialization
-  consumes global random state before the engine replaces its deck with a locally
-  seeded shuffle. Value estimates, advantages, optimizer and model updates,
-  frozen opponents, evaluation execution, and resumption remain future work.
-- Local verification: Ruff passed, 168 unit tests and 26 integration tests
-  passed, and all 42 Archgate rules passed.
-
-Update these fields at the end of each implementation session:
-
-- Next step: Step 08 after PR #7 is merged.
-- Work completed: learner-local trajectory collection and seeded batch driver.
-- Verification evidence: 168 unit tests, 26 integration tests, Ruff, and all
-  42 Archgate rules passed locally; PR CI is pending.
-- Remaining work: observation encoder, Transformer/value head, PPO updater,
-  frozen opponents, evaluation, training orchestration, and checkpoints.
+- Step 07 was merged in PR #7. `SelfPlayTrainer` receives a seat seed;
+  `CollectionSeeds` derives separate engine, seat, and player seeds for training
+  and evaluation. The future CLI composes and seeds those components.
+- Step 08 provides a shared `ObservationEncoder` and structured
+  `EncodedObservation` for training and inference. Its inputs and truncation
+  rules are documented in `docs/ARCHITECTURE.md`. The implementation is awaiting
+  PR creation and CI verification. Local checks passed: 175 unit tests, 26
+  integration tests, Ruff format and lint, and all 42 Archgate rules.
+- PokerKit state initialization consumes process-global random state before the
+  seeded deck replaces it. Value estimates, advantages, PPO updates, frozen
+  opponents, RNG-inclusive checkpoints, and fixed evaluation remain future work.
+- Next step after Step 08: Step 09 Transformer policy and value estimation.

@@ -215,7 +215,7 @@ The Step 01 MVP specification has been agreed with the user:
 - Step 06 was merged in PR [#4](https://github.com/Lin-Nikaido/poker-transformer/pull/4)
   into `feat/step-05-mvp-game-rules` (merge commit `34ef5ce`).
 - Step 07 collection was merged into `dev` in PR [#7](https://github.com/Lin-Nikaido/poker-transformer/pull/7) at `7a56bc2`. Its final head `fc2f585` passed all six CI checks.
-- Step 08 observation and history encoding is implemented locally; PR and CI verification are pending.
+- Step 08 observation and history encoding is implemented in draft PR [#8](https://github.com/Lin-Nikaido/poker-transformer/pull/8); CI verification is pending.
 - Step 05 action-size interpretation: `BasePlayer.select_action` resolves each
   pot fraction against the total pot after calling, then adds the actor's
   current street bet and call amount. Size-based targets are clamped to legal
@@ -322,8 +322,8 @@ The Step 01 MVP specification has been agreed with the user:
   and evaluation. The future CLI composes and seeds those components.
 - Step 08 provides a shared `ObservationEncoder` and structured
   `EncodedObservation` for training and inference. Its inputs and truncation
-  rules are documented in `docs/ARCHITECTURE.md`. The implementation is awaiting
-  PR creation and CI verification. Local checks passed: 175 unit tests, 26
+  rules are documented in `docs/ARCHITECTURE.md`. Draft PR #8 is open; CI
+  verification is pending. Local checks passed: 175 unit tests, 26
   integration tests, Ruff format and lint, and all 42 Archgate rules.
 - PokerKit state initialization consumes process-global random state before the
   seeded deck replaces it. Value estimates, advantages, PPO updates, frozen

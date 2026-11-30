@@ -316,6 +316,19 @@ The Step 01 MVP specification has been agreed with the user:
 
 ## Session Handoff
 
+- Step 07 collection driver is implemented locally on
+  `feat/step-07-self-play-collection`; PR creation and CI verification are pending.
+  `SelfPlayTrainer` runs fresh six-player 100 BB hands, retains episode order,
+  and collects learner trajectories with `RolloutGameObserver`. `CollectionSeeds`
+  derives distinct training and evaluation engine seeds from a root seed.
+- Callers must create independently seeded evaluation players and engine; player
+  RNG seeds and state are not yet checkpointed. PokerKit state initialization
+  consumes global random state before the engine replaces its deck with a locally
+  seeded shuffle. Value estimates, advantages, optimizer and model updates,
+  frozen opponents, evaluation execution, and resumption remain future work.
+- Local verification: Ruff passed, 167 unit tests and 26 integration tests
+  passed, and all 42 Archgate rules passed.
+
 Update these fields at the end of each implementation session:
 
 - Next step: finish 07. Steps 01-06 are complete; merged PR #4 also begins Step 07.

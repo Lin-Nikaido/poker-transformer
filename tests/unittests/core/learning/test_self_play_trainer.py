@@ -23,7 +23,7 @@ async def test_collects_fresh_ordered_episodes() -> None:
         learner=RandomPlayer(seed=10),
         opponents=tuple(RandomPlayer(seed=i) for i in range(5)),
         engine=PokerKitGameEngine(seed=60),
-        seed=30,
+        seat_seed=30,
     )
     first = await trainer.collect_batch(episode_count=2)
     second = await trainer.collect_batch(episode_count=1)
@@ -45,7 +45,7 @@ async def test_collects_fresh_ordered_episodes() -> None:
         assert episode.trajectory.terminal_reward >= Decimal("-100")
 
 
-def test_rejects_invalid_roster_and_unseeded_engine() -> None:
+def test_rejects_invalid_roster() -> None:
     learner = RandomPlayer(seed=1)
     opponents = tuple(RandomPlayer(seed=i) for i in range(5))
     with pytest.raises(ValueError, match="five opponents"):
@@ -53,25 +53,22 @@ def test_rejects_invalid_roster_and_unseeded_engine() -> None:
             learner=learner,
             opponents=opponents[:4],
             engine=PokerKitGameEngine(seed=2),
-            seed=3,
-        )
-    with pytest.raises(ValueError, match="training seed"):
-        SelfPlayTrainer(
-            learner=learner,
-            opponents=opponents,
-            engine=PokerKitGameEngine(),
-            seed=3,
+            seat_seed=3,
         )
 
 
 @pytest.mark.asyncio
 async def test_reproducible_streams_are_independent() -> None:
     def make_trainer() -> SelfPlayTrainer:
+        seeds = CollectionSeeds(root=30)
         return SelfPlayTrainer(
-            learner=RandomPlayer(seed=10),
-            opponents=tuple(RandomPlayer(seed=i) for i in range(5)),
-            engine=PokerKitGameEngine(seed=60),
-            seed=30,
+            learner=RandomPlayer(seed=seeds.training_player(index=0)),
+            opponents=tuple(
+                RandomPlayer(seed=seeds.training_player(index=i))
+                for i in range(1, 6)
+            ),
+            engine=PokerKitGameEngine(seed=seeds.training_engine),
+            seat_seed=seeds.training_seat,
         )
 
     first, second = make_trainer(), make_trainer()
@@ -82,7 +79,10 @@ async def test_reproducible_streams_are_independent() -> None:
     )
     for seat in range(6):
         evaluation.seat_player(
-            player=RandomPlayer(seed=100 + seat), table_seat=seat
+            player=RandomPlayer(
+                seed=CollectionSeeds(root=30).evaluation_player(index=seat)
+            ),
+            table_seat=seat,
         )
     initial = await first.collect_batch(episode_count=3)
     await evaluation.run_hand()
@@ -100,7 +100,35 @@ async def test_reproducible_streams_are_independent() -> None:
 
 def test_training_and_evaluation_engine_seeds_are_disjoint() -> None:
     seeds = CollectionSeeds(root=30)
-    assert seeds.training_engine == 60
-    assert seeds.evaluation_engine == 61
+    values = {
+        seeds.training_engine,
+        seeds.evaluation_engine,
+        seeds.training_seat,
+        seeds.evaluation_seat,
+        *(seeds.training_player(index=i) for i in range(6)),
+        *(seeds.evaluation_player(index=i) for i in range(6)),
+    }
+    assert len(values) == 16
+    assert max(values) < min(
+        CollectionSeeds(root=31).training_engine,
+        CollectionSeeds(root=31).evaluation_engine,
+    )
     with pytest.raises(ValueError):
         CollectionSeeds(root=-1)
+    with pytest.raises(ValueError):
+        CollectionSeeds(root=2**56)
+    with pytest.raises(ValueError):
+        seeds.training_player(index=6)
+
+
+@pytest.mark.asyncio
+async def test_independent_seeds_do_not_require_engine_seed_match() -> None:
+    trainer = SelfPlayTrainer(
+        learner=RandomPlayer(seed=0),
+        opponents=tuple(RandomPlayer(seed=i) for i in range(1, 6)),
+        engine=PokerKitGameEngine(seed=999),
+        seat_seed=42,
+    )
+    (episode,) = await trainer.collect_batch(episode_count=1)
+    assert episode.seat_seed == 42
+    assert episode.engine_seed == 999

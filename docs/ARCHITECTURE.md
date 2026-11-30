@@ -91,9 +91,11 @@ For each training hand, `SelfPlayTrainer` creates a fresh 100 BB game and calls
 applies each player's decision, then notifies the observer. The observer keeps
 the learner's decisions in order and attaches its terminal reward from
 `HandResult`. Passing trajectories to `PPOUpdater` and creating frozen opponents
-remain future work. `CollectionSeeds` derives distinct training and evaluation
-engine seeds from a nonnegative root. Callers must also provide independently
-seeded player instances for evaluation. The engine is reused sequentially with
+remain future work. `CollectionSeeds` derives distinct engine, seat, and player
+seeds for training and evaluation from a root. The composition boundary distributes
+these seeds when constructing the engine, players, and trainer; it must create
+separate instances for evaluation. The trainer receives only its seat seed and
+does not derive or validate engine seeds. The engine is reused sequentially with
 fresh hand state and its own deck random stream. PokerKit state setup still
 consumes global random state before the adapter replaces the deck.
 

@@ -15,7 +15,6 @@ from poker.core.game_engine.base_game_engine import BaseGameEngine
 from poker.core.game_runner.game_runner import GameRunner
 from poker.core.learning.rollout_game_observer import RolloutGameObserver
 from poker.core.players.base_player import BasePlayer
-from poker.core.types.rollout import CollectionSeeds
 from poker.core.types.rollout import RolloutEpisode
 
 
@@ -28,19 +27,17 @@ class SelfPlayTrainer:
         learner: BasePlayer,
         opponents: tuple[BasePlayer, ...],
         engine: BaseGameEngine,
-        seed: int,
+        seat_seed: int,
     ) -> None:
         if len(opponents) != 5:
             raise ValueError("Self-play requires exactly five opponents")
         if len({player.player_id for player in (learner, *opponents)}) != 6:
             raise ValueError("Players must have distinct identities")
-        if engine.seed != CollectionSeeds(root=seed).training_engine:
-            raise ValueError("Engine seed must match the training seed")
         self._learner = learner
         self._opponents = opponents
         self._engine = engine
-        self._seed = seed
-        self._random = Random(seed)
+        self._seat_seed = seat_seed
+        self._random = Random(seat_seed)
         self._episode_count = 0
 
     async def collect_batch(
@@ -68,7 +65,7 @@ class SelfPlayTrainer:
             episodes.append(
                 RolloutEpisode(
                     index=self._episode_count,
-                    training_seed=self._seed,
+                    seat_seed=self._seat_seed,
                     engine_seed=self._engine.seed,
                     learner_seat=players.index(self._learner),
                     trajectory=observer.trajectories[0],

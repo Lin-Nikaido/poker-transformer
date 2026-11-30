@@ -308,7 +308,8 @@ The Step 01 MVP specification has been agreed with the user:
   and the terminal reward. The observer records snapshots, not live state.
 - Step 07: the training driver creates fresh six-player 100 BB hands, runs
   `GameRunner.run_hand(observer=...)`, manages ordered batches and training
-  seeds, and separates the training and fixed-evaluation engine seeds.
+  seeds. The composition boundary distributes separate training and evaluation
+  engine, seat, and player seeds from `CollectionSeeds`.
   Complete the trajectory contract for PPO value estimates when the model and
   updater are implemented. The current `PolicyTrace` has action index, old log
   probability, and version, but no value estimate. Decisions without a policy
@@ -320,20 +321,22 @@ The Step 01 MVP specification has been agreed with the user:
   `feat/step-07-self-play-collection`; CI verification is pending.
   `SelfPlayTrainer` runs fresh six-player 100 BB hands, retains episode order,
   and collects learner trajectories with `RolloutGameObserver`. `CollectionSeeds`
-  derives distinct training and evaluation engine seeds from a root seed.
-- Callers must create independently seeded evaluation players and engine; player
-  RNG seeds and state are not yet checkpointed. PokerKit state initialization
+  derives distinct engine, seat, and player seeds for training and evaluation.
+  The trainer receives only its own seat seed; callers construct and seed the
+  engine and players independently. The future CLI will compose these objects.
+- Callers must create separate evaluation players and engine; player RNG seeds
+  and state are not yet checkpointed. PokerKit state initialization
   consumes global random state before the engine replaces its deck with a locally
   seeded shuffle. Value estimates, advantages, optimizer and model updates,
   frozen opponents, evaluation execution, and resumption remain future work.
-- Local verification: Ruff passed, 167 unit tests and 26 integration tests
+- Local verification: Ruff passed, 168 unit tests and 26 integration tests
   passed, and all 42 Archgate rules passed.
 
 Update these fields at the end of each implementation session:
 
 - Next step: Step 08 after PR #7 is merged.
 - Work completed: learner-local trajectory collection and seeded batch driver.
-- Verification evidence: 167 unit tests, 26 integration tests, Ruff, and all
+- Verification evidence: 168 unit tests, 26 integration tests, Ruff, and all
   42 Archgate rules passed locally; PR CI is pending.
 - Remaining work: observation encoder, Transformer/value head, PPO updater,
   frozen opponents, evaluation, training orchestration, and checkpoints.

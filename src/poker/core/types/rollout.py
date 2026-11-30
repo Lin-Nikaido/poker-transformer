@@ -17,23 +17,53 @@ from poker.core.types.decisions import PlayerDecision
 
 @dataclass(frozen=True)
 class CollectionSeeds:
-    """Derive distinct engine seeds for training and fixed evaluation."""
+    """Derive distinct seeds for six-player training and fixed evaluation."""
 
     root: int
 
     def __post_init__(self) -> None:
-        if self.root < 0:
-            raise ValueError("The root seed must be nonnegative")
+        if not 0 <= self.root < 2**56:
+            raise ValueError("The root seed must be between 0 and 2**56 - 1")
 
     @property
     def training_engine(self) -> int:
         """Return the training engine seed."""
-        return 2 * self.root
+        return 256 * self.root
 
     @property
     def evaluation_engine(self) -> int:
         """Return the fixed evaluation engine seed."""
-        return 2 * self.root + 1
+        return 256 * self.root + 1
+
+    @property
+    def training_seat(self) -> int:
+        """Return the training seating seed."""
+        return 256 * self.root + 2
+
+    @property
+    def evaluation_seat(self) -> int:
+        """Return the fixed evaluation seating seed."""
+        return 256 * self.root + 3
+
+    def training_player(
+        self,
+        *,
+        index: int,
+    ) -> int:
+        """Return the training sampling seed for a player index."""
+        if index not in range(6):
+            raise ValueError("Player index must be from 0 to 5")
+        return 256 * self.root + 4 + index
+
+    def evaluation_player(
+        self,
+        *,
+        index: int,
+    ) -> int:
+        """Return the fixed evaluation sampling seed for a player index."""
+        if index not in range(6):
+            raise ValueError("Player index must be from 0 to 5")
+        return 256 * self.root + 10 + index
 
 
 class RolloutDecision(BaseModel):
@@ -65,7 +95,7 @@ class RolloutEpisode(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     index: int
-    training_seed: int
+    seat_seed: int
     engine_seed: int | None
     learner_seat: int
     trajectory: HandTrajectory

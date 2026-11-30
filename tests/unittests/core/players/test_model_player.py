@@ -14,6 +14,7 @@ from torch import nn
 
 from poker.core.players.model_player import ModelPlayer
 from poker.core.types.actions import ActionKind
+from poker.core.types.encoded_observation import EncodedObservation
 from tests.mockups.ids import mock_uuid
 from tests.mockups.models import MockEncoder
 from tests.mockups.models import MockModel
@@ -128,9 +129,9 @@ class InvalidModel(nn.Module):
 
     def forward(
         self,
-        inputs: torch.Tensor,
+        inputs: EncodedObservation,
     ) -> torch.Tensor:
-        return self.output + inputs.sum() * 0
+        return self.output + inputs.matrix.sum() * 0
 
 
 @pytest.mark.parametrize(

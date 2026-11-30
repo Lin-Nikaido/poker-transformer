@@ -17,7 +17,7 @@ import torch
 from torch import Tensor
 from torch import nn
 
-from poker.core.ports.observation_encoder import BaseObservationEncoder
+from poker.core.encoding.observation_encoder import ObservationEncoder
 from poker.core.types.actions import ActionHistory
 from poker.core.types.actions import ActionKind
 from poker.core.types.cards import Card
@@ -25,6 +25,7 @@ from poker.core.types.cards import CardRank
 from poker.core.types.cards import Hand
 from poker.core.types.cards import Suit
 from poker.core.types.decisions import DecisionRequest
+from poker.core.types.encoded_observation import EncodedObservation
 from poker.core.types.legal_actions import LegalActions
 from poker.core.types.player import PublicPlayerState
 from poker.core.types.primitives import Seat
@@ -40,13 +41,8 @@ def mock_encoder() -> MockEncoder:
     return MockEncoder()
 
 
-class MockEncoder(BaseObservationEncoder):
-    def encode(
-        self,
-        *,
-        observation: PlayerObservation,
-    ) -> Tensor:
-        return torch.tensor([observation.private_hand.cards[0].rank.to_num()])
+class MockEncoder(ObservationEncoder):
+    pass
 
 
 class MockModel(nn.Module):
@@ -56,9 +52,9 @@ class MockModel(nn.Module):
 
     def forward(
         self,
-        inputs: Tensor,
+        inputs: EncodedObservation,
     ) -> Tensor:
-        return self.logits + inputs.sum() * 0
+        return self.logits + inputs.matrix.sum() * 0
 
 
 def make_request(*, legal_kinds: tuple[ActionKind, ...]) -> DecisionRequest:

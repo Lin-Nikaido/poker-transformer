@@ -11,8 +11,7 @@
 from abc import ABC
 from abc import abstractmethod
 
-from torch import Tensor
-
+from poker.core.types.encoded_observation import EncodedObservation
 from poker.core.types.table import PlayerObservation
 
 
@@ -24,6 +23,6 @@ class BaseObservationEncoder(ABC):
         self,
         *,
         observation: PlayerObservation,
-    ) -> Tensor:
+    ) -> EncodedObservation:
         """Encode observable information without external I/O."""
         ...

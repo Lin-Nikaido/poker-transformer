@@ -83,7 +83,7 @@ collects the learner's trajectory through the existing observer contract;
 `PPOUpdater` will update the same `learner.model` parameters. The first opponents
 are random, and later opponents use a distinct frozen copy from the previous
 epoch. Application functions handle checkpoint I/O and reporting via injected
-ports. The updater, actual encoder/Transformer/value head, checkpoint
+ports. The updater, Transformer/value head, checkpoint
 handling, the `learn` CLI, and trained-model play are still roadmap work.
 
 For each training hand, `SelfPlayTrainer` creates a fresh 100 BB game and calls
@@ -131,3 +131,45 @@ Cross-boundary tests belong under `tests/integration/`. See
 | --- | --- |
 | [ARCH-012](adrs/ARCH-012-pokerkit-game-engine.md) | Keep seating, hand lifecycle, and bet sizing in the core game contract; adapt PokerKit in infrastructure. |
 | [ARCH-013](adrs/ARCH-013-game-player-and-training-ownership.md) | Keep GameRunner, players, and learning state in Core; directly hold models in ModelPlayer and expose function-only application use cases. |
+
+## Observation encoding
+
+`ObservationEncoder` converts a six-player `PlayerObservation` into the same
+`EncodedObservation` used by inference and future training. It returns a
+`float32` matrix of shape `[128, 243]` and a boolean validity mask of length
+128. The most recent 127 history actions are retained in chronological order,
+followed by one current-decision row. Remaining rows are zero-padded at the
+end. The mask is true for real rows, including the current-decision row.
+
+Each `EncodedAction.vector` has the following fixed layout:
+
+| Columns | Features |
+| --- | --- |
+| 0-51 | Own two cards as a 52-card multi-hot vector |
+| 52-103 | Flop cards as a 52-card multi-hot vector |
+| 104-155 | Turn card as a 52-card one-hot vector |
+| 156-207 | River card as a 52-card one-hot vector |
+| 208-213 | Acting position, one-hot in UTG, MP, CO, BTN, SB, BB order |
+| 214-217 | Action street, one-hot in preflop, flop, turn, river order |
+| 218 | Current pot |
+| 219-224 | Current stacks in UTG, MP, CO, BTN, SB, BB order |
+| 225-230 | Current folded flags in the same position order |
+| 231-236 | Current all-in flags in the same position order |
+| 237-241 | Action, one-hot in fold, check, bet, call, raise order |
+| 242 | Applied action amount |
+
+Card order is rank-major (2 through ace; clubs, diamonds, hearts, spades).
+The flop is a set; turn and river retain their reveal order. Every real row
+uses the current observation's visible cards, pot, stacks, and flags. History
+rows identify the historical actor and street; the final decision row uses the
+observer's position and current street, with action and amount set to zero.
+Thus history rows are not historical state snapshots and must not be used to
+predict decisions at those historical timestamps. Amounts use observation chip
+units; call amounts are additional chips while bet and raise amounts are
+street-total targets, matching the applied action history.
+
+The encoder rejects missing or duplicate positions, future-street history, and
+board cards beyond the current street. It never reads opponents' hidden cards.
+The history validity mask differs from the 15-action legal mask applied by
+`ModelPlayer`. Transformer computation, values, PPO updates, and support for
+fewer than six seated players remain future work.

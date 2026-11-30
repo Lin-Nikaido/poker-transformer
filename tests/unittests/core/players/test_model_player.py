@@ -92,6 +92,7 @@ async def test_resolves_sampled_raise_and_preserves_policy_trace(
     assert decision.policy_trace.action_index == action_index
     assert decision.policy_trace.log_probability == pytest.approx(0)
     assert decision.policy_trace.policy_version == "initial"
+    assert decision.policy_trace.state_value == 2.5
 
 
 @pytest.mark.asyncio
@@ -129,9 +130,10 @@ class InvalidModel(nn.Module):
 
     def forward(
         self,
-        inputs: EncodedObservation,
+        *,
+        observation: EncodedObservation,
     ) -> torch.Tensor:
-        return self.output + inputs.matrix.sum() * 0
+        return self.output + observation.matrix.sum() * 0
 
 
 @pytest.mark.parametrize(

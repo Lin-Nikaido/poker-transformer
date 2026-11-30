@@ -70,7 +70,10 @@ async def test_retains_sampling_trace_and_snapshots_in_order() -> None:
     decision = PlayerDecision(
         action=action,
         policy_trace=PolicyTrace(
-            action_index=0, log_probability=-0.7, policy_version="v1"
+            state_value=2.5,
+            action_index=0,
+            log_probability=-0.7,
+            policy_version="v1",
         ),
     )
     await observer.on_decision(

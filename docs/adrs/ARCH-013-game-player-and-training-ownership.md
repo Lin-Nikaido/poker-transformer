@@ -87,10 +87,10 @@ each player without chips, and ends when fewer than two players remain. Learning
 100 BB hands rather than making
 automatic replenishment a universal GameRunner rule.
 
-The current ModelPlayer adapter expects a one-dimensional Tensor with 15 logits:
-fold, check, call, six bets, six raises. The injected encoder remains a port; the
-Transformer encoder and value head belong to later roadmap steps. Selection
-returns the original action index, log probability, and policy version. Sizes are
+The ModelPlayer adapter expects a PolicyOutput with 15 logits and a scalar state
+value. The logits represent fold, check, call, six bets, and six raises. The
+injected encoder remains a port. Selection returns the original action index,
+log probability, policy version, and state value. Sizes are
 resolved by BasePlayer using public street bets, the pot, remaining stack, and
 legal target bounds. The engine executes the resolved action and records applied
 amounts without imposing sizing policy.

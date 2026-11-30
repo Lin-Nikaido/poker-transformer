@@ -67,11 +67,11 @@ async def play_usecase(*, game_runner: GameRunner) -> HandResult:
 
 For later learning steps, Core SelfPlayTrainer will hold the learner ModelPlayer,
 training counters, and frozen opponents, and run hands through GameRunner.
-RolloutGameObserver will implement BaseGameObserver and collect learner-local
+RolloutGameObserver implements BaseGameObserver and collects learner-local
 trajectories. Core PPOUpdater will hold optimizer state
 and update the same learner.model instance. Application learn_usecase will call
-these methods and injected save/report ports. These learning components are design
-commitments, not implemented PPO functionality in this change.
+these methods and injected save/report ports. The trainer and updater remain design
+commitments; PPO functionality is not implemented in this change.
 
 ## Implementation Boundary
 

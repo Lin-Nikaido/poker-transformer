@@ -49,7 +49,8 @@ All I/O -- database, HTTP, external APIs, files -- must be async. FastAPI endpoi
 GameRunner owns seating, rotation, and the asynchronous run_hand method that drives
 seated players through one hand; BaseGameEngine executes the poker rules for that
 hand. HumanPlayer uses an async input port. ModelPlayer owns a reference to
-nn.Module and an injected encoder. Future SelfPlayTrainer, RolloutGameObserver and PPOUpdater belong in Core.
+nn.Module and an injected encoder. RolloutGameObserver and future SelfPlayTrainer
+and PPOUpdater belong in Core.
 SelfPlayTrainer runs GameRunner.run_hand with a RolloutGameObserver, a concrete
 BaseGameObserver that collects learner decisions and attaches terminal rewards.
 PPOUpdater updates the learner model. The first opponents are random; subsequent

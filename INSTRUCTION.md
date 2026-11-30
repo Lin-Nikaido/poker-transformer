@@ -52,7 +52,7 @@ The Step 01 MVP specification has been agreed with the user:
 - GameRunner.run_hand is shared by play and future rollout collection. Application
   play_usecase only calls that method and passes injected observers through.
 - Future Core SelfPlayTrainer owns the learner and training counters and runs hands;
-  RolloutGameObserver gathers learner-local experience, and PPOUpdater updates the
+  RolloutGameObserver gathers learner-local experience, and future PPOUpdater updates the
   same learner.model instance. Frozen opponent weights are independent copies.
 - Planned CLI names are `learn` and `play`. Complete play uses one human and five
   model players; a random baseline is a pre-training smoke test.
@@ -213,7 +213,8 @@ The Step 01 MVP specification has been agreed with the user:
   PR [#3](https://github.com/Lin-Nikaido/poker-transformer/pull/3) from
   `feat/step-05-mvp-game-rules`.
 - Step 06 is implemented in PR [#4](https://github.com/Lin-Nikaido/poker-transformer/pull/4).
-- Next step: 07, implement self-play experience collection.
+- Next step: finish Step 07, including the training-side collection driver and
+  separation of training and evaluation seeds and games.
 - Step 05 action-size interpretation: `BasePlayer.select_action` resolves each
   pot fraction against the total pot after calling, then adds the actor's
   current street bet and call amount. Size-based targets are clamped to legal
@@ -297,14 +298,29 @@ The Step 01 MVP specification has been agreed with the user:
 - Step 06: GameRunner drives the one-hand episode and notifies its observer.
   Terminal rewards use each player's HandResult profit divided by the initial
   big blind. Unit and PokerKit integration tests cover observations and rewards.
+- Step 07 in progress in PR #4: `RolloutGameObserver` implements
+  `BaseGameObserver`, retains only learner decisions in hand/revision order,
+  including legal masks, selected and applied actions, and available policy
+  traces, then associates terminal net-chip-profit reward with the completed
+  hand. An episode with no learner decisions still has a hand result and reward.
+  `HandTrajectory` identifies the player and hand and carries ordered decisions
+  and the terminal reward. The observer records snapshots, not live state.
+- Step 07 remaining: implement the training-side driver that creates fresh
+  six-player 100 BB hands, runs `GameRunner.run_hand(observer=...)`, manages
+  collection batches and training seeds, and keeps evaluation runs separate.
+  Complete the trajectory contract for PPO value estimates when the model and
+  updater are implemented. The current `PolicyTrace` has action index, old log
+  probability, and version, but no value estimate. Decisions without a policy
+  trace support the simple-policy collection tests and are not PPO-ready.
 
 ## Session Handoff
 
 Update these fields at the end of each implementation session:
 
-- Next step: 07. Steps 01-06 are implemented; Step 06 is in PR #4.
-- Work completed: unified hand execution with GameRunner and reward calculation
-  with its existing HandResult; RolloutGameObserver remains Step 07 work.
-- Verification evidence: 159 unit tests, 25 integration tests, Ruff, and all
+- Next step: finish 07. Steps 01-06 are implemented; PR #4 also begins Step 07.
+- Work completed: unified hand execution and rewards with existing contracts;
+  implemented learner-local trajectory collection through RolloutGameObserver.
+- Verification evidence: 162 unit tests, 26 integration tests, Ruff, and all
   42 Archgate rules passed locally.
-- Remaining work: implement experience collection and model inputs.
+- Remaining work: collection driver and seed separation, observation encoder,
+  Transformer/value head, PPO updater, training orchestration, and checkpoints.

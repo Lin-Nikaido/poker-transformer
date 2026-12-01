@@ -24,7 +24,9 @@ checks.
 uv run poker play
 ```
 
-Play against five random players. Hands continue automatically. Enter `q` at
+Play against five random players. To play against an untrained model, run
+`uv run poker play --model`. Model play requires six seated players and ends
+if a player sits out. Hands continue automatically. Enter `q` at
 the action prompt or press Ctrl+C to quit. When a player has no chips, enter a
 buy-in amount or press Enter to end the session. Enter `f` to fold, `x` to check,
 `c` to call, or `b` / `r` followed by a pot fraction to bet / raise, for

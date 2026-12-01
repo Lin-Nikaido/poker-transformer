@@ -6,20 +6,25 @@
 #
 # For internal use only.
 # developer team.
-"""Play a session against random players."""
+"""Play a session against random or model players."""
 
 import asyncio
+import secrets
 from decimal import Decimal
 from decimal import InvalidOperation
 from typing import Literal
 
 import typer
+from torch import nn
 
 from poker.application.play.play_usecase import play_usecase
 from poker.core.actions.action_source import BaseActionSource
+from poker.core.encoding.observation_encoder import ObservationEncoder
 from poker.core.game_runner.game_runner import GameRunner
+from poker.core.models.poker_transformer import PokerTransformer
 from poker.core.players.base_player import BasePlayer
 from poker.core.players.human_player import HumanPlayer
+from poker.core.players.model_player import ModelPlayer
 from poker.core.players.random_player import RandomPlayer
 from poker.core.types.actions import Action
 from poker.core.types.actions import ActionKind
@@ -233,12 +238,21 @@ async def _read_buy_in() -> Decimal | Literal["o"] | None:
         )
 
 
-async def _play() -> None:
+async def _play(*, model: nn.Module | None = None) -> None:
     game = GameRunner(engine=PokerKitGameEngine())
     human = HumanPlayer(action_source=ConsoleActionSource())
     game.seat_player(player=human, table_seat=0)
     for seat in range(1, 6):
-        game.seat_player(player=RandomPlayer(), table_seat=seat)
+        opponent = (
+            RandomPlayer()
+            if model is None
+            else ModelPlayer(
+                model=model,
+                encoder=ObservationEncoder(),
+                seed=secrets.randbits(63),
+            )
+        )
+        game.seat_player(player=opponent, table_seat=seat)
     while True:
         await asyncio.to_thread(print, "\n=== Hand Start ===")
         result = await play_usecase(game_runner=game)
@@ -256,6 +270,12 @@ async def _play() -> None:
             if amount is None:
                 return
             if amount == "o":
+                if model is not None:
+                    await asyncio.to_thread(
+                        print,
+                        "Model play requires six players. Session ended.",
+                    )
+                    return
                 game.sit_out(player_id=player.player_id)
                 if game.player_count < 2:
                     return
@@ -264,9 +284,12 @@ async def _play() -> None:
 
 
 @app.callback()
-def play() -> None:
-    """Play against five random players."""
+def play(*, model: bool = False) -> None:
+    """Play against random players or an untrained model."""
     try:
-        asyncio.run(_play())
+        opponent_model = PokerTransformer().eval() if model else None
+        if model:
+            typer.echo("Playing against an untrained model.")
+        asyncio.run(_play(model=opponent_model))
     except (KeyboardInterrupt, QuitGameError, EOFError):
         typer.echo("\nSession ended.")

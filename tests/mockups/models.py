@@ -14,7 +14,6 @@ from decimal import Decimal
 
 import pytest
 import torch
-from torch import Tensor
 from torch import nn
 
 from poker.core.encoding.observation_encoder import ObservationEncoder
@@ -28,6 +27,7 @@ from poker.core.types.decisions import DecisionRequest
 from poker.core.types.encoded_observation import EncodedObservation
 from poker.core.types.legal_actions import LegalActions
 from poker.core.types.player import PublicPlayerState
+from poker.core.types.policy_output import PolicyOutput
 from poker.core.types.primitives import Seat
 from poker.core.types.primitives import Street
 from poker.core.types.table import PlayerObservation
@@ -52,9 +52,12 @@ class MockModel(nn.Module):
 
     def forward(
         self,
-        inputs: EncodedObservation,
-    ) -> Tensor:
-        return self.logits + inputs.matrix.sum() * 0
+        *,
+        observation: EncodedObservation,
+    ) -> PolicyOutput:
+        return PolicyOutput(
+            self.logits + observation.matrix.sum() * 0, torch.tensor(2.5)
+        )
 
 
 def make_request(*, legal_kinds: tuple[ActionKind, ...]) -> DecisionRequest:

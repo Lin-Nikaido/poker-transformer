@@ -11,7 +11,6 @@
 from uuid import UUID
 
 import torch
-from torch import Tensor
 from torch import nn
 
 from poker.core.actions.action_options import get_action_mask
@@ -21,6 +20,7 @@ from poker.core.ports.observation_encoder import BaseObservationEncoder
 from poker.core.types.decisions import DecisionRequest
 from poker.core.types.decisions import PlayerDecision
 from poker.core.types.decisions import PolicyTrace
+from poker.core.types.policy_output import PolicyOutput
 
 
 class ModelPlayer(BasePlayer):
@@ -54,15 +54,21 @@ class ModelPlayer(BasePlayer):
             )
         with torch.no_grad():
             output: object = self.model(
-                self.encoder.encode(observation=request.observation),
+                observation=self.encoder.encode(
+                    observation=request.observation
+                ),
             )
-            if not isinstance(output, Tensor) or output.shape != (
-                len(action_mask),
-            ):
+            if not isinstance(
+                output, PolicyOutput
+            ) or output.action_logits.shape != (len(action_mask),):
                 raise ValueError(
                     "The model must return one logit per action index"
                 )
-            logits = output.to(device="cpu", dtype=torch.float32)
+            if output.state_value.shape != () or not torch.isfinite(
+                output.state_value
+            ):
+                raise ValueError("Model state value must be a finite scalar")
+            logits = output.action_logits.to(device="cpu", dtype=torch.float32)
             if not torch.isfinite(logits).all():
                 raise ValueError("Model logits must be finite")
             mask = torch.tensor(action_mask, dtype=torch.bool)
@@ -82,5 +88,6 @@ class ModelPlayer(BasePlayer):
                 action_index=action_index,
                 log_probability=float(log_probabilities[action_index].item()),
                 policy_version=self.policy_version,
+                state_value=float(output.state_value.item()),
             ),
         )

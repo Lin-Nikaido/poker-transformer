@@ -144,7 +144,7 @@ The Step 01 MVP specification has been agreed with the user:
   Share the encoder with inference. Define and test padding, masking, and
   history-length handling. Dependencies: 07.
 
-- [ ] **09. Implement the minimal Transformer policy.**
+- [x] **09. Implement the minimal Transformer policy.**
   Produce action distributions, the agreed bet-size representation, and value
   estimates if required by the selected algorithm. Consume the full encoded
   observation, including the six seat-ordered stack inputs from Step 08. Verify
@@ -215,7 +215,7 @@ The Step 01 MVP specification has been agreed with the user:
 - Step 06 was merged in PR [#4](https://github.com/Lin-Nikaido/poker-transformer/pull/4)
   into `feat/step-05-mvp-game-rules` (merge commit `34ef5ce`).
 - Step 07 collection was merged into `dev` in PR [#7](https://github.com/Lin-Nikaido/poker-transformer/pull/7) at `7a56bc2`. Its final head `fc2f585` passed all six CI checks.
-- Step 08 observation and history encoding is implemented in draft PR [#8](https://github.com/Lin-Nikaido/poker-transformer/pull/8) with the agreed six-player action-vector matrix; all six CI checks passed on `8ba5d59`.
+- Step 08 was merged into `dev` in PR [#8](https://github.com/Lin-Nikaido/poker-transformer/pull/8) at `350a109`. Its final head `df7e0e5` passed all six CI checks.
 - Step 05 action-size interpretation: `BasePlayer.select_action` resolves each
   pot fraction against the total pot after calling, then adds the actor's
   current street bet and call amount. Size-based targets are clamped to legal
@@ -310,10 +310,9 @@ The Step 01 MVP specification has been agreed with the user:
   `GameRunner.run_hand(observer=...)`, manages ordered batches and training
   seeds. The composition boundary distributes separate training and evaluation
   engine, seat, and player seeds from `CollectionSeeds`.
-  Complete the trajectory contract for PPO value estimates when the model and
-  updater are implemented. The current `PolicyTrace` has action index, old log
-  probability, and version, but no value estimate. Decisions without a policy
-  trace support the simple-policy collection tests and are not PPO-ready.
+  `PolicyTrace` retains action index, old log probability, version, and state
+  value. Decisions without a policy trace support simple-policy collection
+  tests and are not PPO-ready. Advantage calculation remains for Step 11.
 
 ## Session Handoff
 
@@ -324,9 +323,16 @@ The Step 01 MVP specification has been agreed with the user:
   `EncodedObservation` for training and inference. Each input is a 128 by 243
   action-vector matrix for six seated players, with the current decision after
   up to 127 historical actions. See `docs/ARCHITECTURE.md` for its layout.
-  Draft PR #8 is open; all six CI checks passed on `8ba5d59`. Local checks passed:
+  PR #8 was merged at `350a109`; all six CI checks passed on `df7e0e5`. Local checks passed:
   Ruff, 175 unit tests, 26 integration tests, and all 42 Archgate rules.
 - PokerKit state initialization consumes process-global random state before the
-  seeded deck replaces it. Value estimates, advantages, PPO updates, frozen
+  seeded deck replaces it. Advantages, PPO updates, frozen
   opponents, RNG-inclusive checkpoints, and fixed evaluation remain future work.
-- Next step after Step 08: Step 09 Transformer policy and value estimation.
+- Step 09 adds `PokerTransformer`, returning `PolicyOutput` with action logits
+  and the current decision's state value. ModelPlayer records the state value in
+  PolicyTrace. PPO updates, frozen opponents, checkpoints, fixed evaluation, and
+  short-handed encoding remain future work.
+- Step 09 local verification: Ruff format and lint passed; 181 unit tests and
+  26 integration tests passed; Archgate passed all 42 rules. The model processes
+  one observation per call; batched PPO updates remain to be designed in Step 11.
+- Step 09 implementation is in draft PR [#9](https://github.com/Lin-Nikaido/poker-transformer/pull/9). Check its latest CI before merge.

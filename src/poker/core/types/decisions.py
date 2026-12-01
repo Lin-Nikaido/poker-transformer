@@ -48,6 +48,7 @@ class PolicyTrace(BaseModel):
     action_index: int = Field(ge=0)
     log_probability: float = Field(allow_inf_nan=False)
     policy_version: str
+    state_value: float = Field(allow_inf_nan=False)
 
 
 class PlayerDecision(BaseModel):

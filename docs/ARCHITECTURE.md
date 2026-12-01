@@ -83,7 +83,7 @@ collects the learner's trajectory through the existing observer contract;
 `PPOUpdater` will update the same `learner.model` parameters. The first opponents
 are random, and later opponents use a distinct frozen copy from the previous
 epoch. Application functions handle checkpoint I/O and reporting via injected
-ports. The updater, Transformer/value head, checkpoint
+ports. The updater, checkpoint
 handling, the `learn` CLI, and trained-model play are still roadmap work.
 
 For each training hand, `SelfPlayTrainer` creates a fresh 100 BB game and calls
@@ -171,5 +171,16 @@ street-total targets, matching the applied action history.
 The encoder rejects missing or duplicate positions, future-street history, and
 board cards beyond the current street. It never reads opponents' hidden cards.
 The history validity mask differs from the 15-action legal mask applied by
-`ModelPlayer`. Transformer computation, values, PPO updates, and support for
-fewer than six seated players remain future work.
+`ModelPlayer`. `PokerTransformer` projects all 243 features, adds learned position
+embeddings and masks padded rows in its Transformer encoder. It uses the last
+valid row, the current decision, to produce `PolicyOutput`: 15 action logits
+and a scalar state value. The value estimates the observing player's final net
+profit in initial big blinds from the current information. History rows contain
+the current snapshot and are not predictions for earlier decisions.
+
+`ModelPlayer` masks illegal logits and records the selected index, log
+probability, policy version, and state value. Training and inference use the same
+observation encoder. PPO updates, frozen opponents, checkpoints, fixed evaluation,
+and encoding fewer than six seated players remain future work. In particular,
+the existing two-to-six-player interactive game cannot use this encoder after a
+sit-out without a separately designed short-handed representation.

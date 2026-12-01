@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import pytest
 import torch
-from torch import Tensor
 from torch import nn
 
 from poker.core.actions.action_source import BaseActionSource
@@ -23,6 +22,7 @@ from poker.core.types.decisions import DecisionRequest
 from poker.core.types.decisions import PlayerDecision
 from poker.core.types.encoded_observation import EncodedObservation
 from poker.core.types.game import HandResult
+from poker.core.types.policy_output import PolicyOutput
 
 
 @pytest.fixture
@@ -50,11 +50,12 @@ class FoldInput(BaseActionSource):
 class FoldModel(nn.Module):
     def forward(
         self,
-        inputs: EncodedObservation,
-    ) -> Tensor:
+        *,
+        observation: EncodedObservation,
+    ) -> PolicyOutput:
         logits = torch.full((15,), -1000.0)
-        logits[0] = inputs.matrix.sum() * 0
-        return logits
+        logits[0] = observation.matrix.sum() * 0
+        return PolicyOutput(logits, torch.tensor(0.0))
 
 
 class Recorder(BaseGameObserver):

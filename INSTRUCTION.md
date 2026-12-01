@@ -151,7 +151,7 @@ The Step 01 MVP specification has been agreed with the user:
   tensor shapes, future-information masking, and legal-action masking.
   Dependencies: 05, 08.
 
-- [ ] **10. Add interactive play CLI against a random policy.**
+- [x] **10. Add interactive play CLI against a random policy.**
   The pre-training CLI smoke test against random players was delivered in Step
   05.5. Complete the policy interface needed to select a constructed or trained
   model as an opponent. Dependencies: 05, 09.
@@ -341,7 +341,9 @@ The Step 01 MVP specification has been agreed with the user:
   can be injected into the play session. Model play ends if a player sits out.
   Checkpoint saving belongs to Step 11 and loading to Step 12.
 - Step 10 local verification: Ruff passed, 183 unit tests and 27 integration
-  tests passed, and Archgate passed all 42 rules. PR creation is pending.
+  tests passed, and Archgate passed all 42 rules. Implementation is in draft
+  PR [#10](https://github.com/Lin-Nikaido/poker-transformer/pull/10); check
+  its current CI and review status before merge.
 
 ## Future Extension
 

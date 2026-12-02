@@ -151,7 +151,7 @@ The Step 01 MVP specification has been agreed with the user:
   tensor shapes, future-information masking, and legal-action masking.
   Dependencies: 05, 08.
 
-- [ ] **10. Add interactive play CLI against a random policy.**
+- [x] **10. Add interactive play CLI against a random policy.**
   The pre-training CLI smoke test against random players was delivered in Step
   05.5. Complete the policy interface needed to select a constructed or trained
   model as an opponent. Dependencies: 05, 09.
@@ -335,4 +335,17 @@ The Step 01 MVP specification has been agreed with the user:
 - Step 09 local verification: Ruff format and lint passed; 181 unit tests and
   26 integration tests passed; Archgate passed all 42 rules. The model processes
   one observation per call; batched PPO updates remain to be designed in Step 11.
-- Step 09 implementation is in draft PR [#9](https://github.com/Lin-Nikaido/poker-transformer/pull/9). Check its latest CI before merge.
+- Step 09 was merged in PR [#9](https://github.com/Lin-Nikaido/poker-transformer/pull/9) at `9821694`; all six CI checks passed on `305fa88`.
+
+- Step 10: `poker play --model` selects an untrained model; an existing model
+  can be injected into the play session. Model play ends if a player sits out.
+  Checkpoint saving belongs to Step 11 and loading to Step 12.
+- Step 10 local verification: Ruff passed, 183 unit tests and 27 integration
+  tests passed, and Archgate passed all 42 rules. Implementation is in draft
+  PR [#10](https://github.com/Lin-Nikaido/poker-transformer/pull/10); check
+  its current CI and review status before merge.
+
+## Future Extension
+
+- Extend model observations and interactive model play to support fewer than
+  six seated players, including sit-out and heads-up play.

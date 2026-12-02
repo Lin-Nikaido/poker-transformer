@@ -230,3 +230,54 @@ async def test_busted_player_can_sit_out(remaining: int) -> None:
                 await _play()
     game.sit_out.assert_called_once_with(player_id=player_id)
     assert run_hand.await_count == (1 if remaining == 1 else 2)
+
+
+@pytest.mark.asyncio
+async def test_model_opponents_use_injected_model() -> None:
+    from poker.core.models.poker_transformer import PokerTransformer
+    from poker.core.players.model_player import ModelPlayer
+
+    model = PokerTransformer()
+    game = MagicMock()
+    with (
+        patch("poker.cli.play.GameRunner", return_value=game),
+        patch(
+            "poker.cli.play.play_usecase",
+            new_callable=AsyncMock,
+            side_effect=QuitGameError(),
+        ),
+    ):
+        with pytest.raises(QuitGameError):
+            await _play(model=model)
+    opponents = [
+        call.kwargs["player"] for call in game.seat_player.call_args_list[1:]
+    ]
+    assert len(opponents) == 5
+    assert all(
+        isinstance(player, ModelPlayer) and player.model is model
+        for player in opponents
+    )
+    assert len({id(player.generator) for player in opponents}) == 5
+
+
+@pytest.mark.asyncio
+async def test_model_session_ends_after_sit_out(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    from poker.core.models.poker_transformer import PokerTransformer
+
+    player = SimpleNamespace(player_id=uuid4(), seat=Seat.BTN, final_stack=0)
+    game = MagicMock(player_count=5)
+    with (
+        patch("poker.cli.play.GameRunner", return_value=game),
+        patch("poker.cli.play._show_result", new_callable=AsyncMock),
+        patch(
+            "poker.cli.play.play_usecase",
+            new_callable=AsyncMock,
+            return_value=SimpleNamespace(players=(player,)),
+        ) as run_hand,
+        patch("builtins.input", return_value="o"),
+    ):
+        await _play(model=PokerTransformer())
+    assert run_hand.await_count == 1
+    assert "six players" in capsys.readouterr().out

@@ -116,3 +116,25 @@ async def test_play_command_completes_hand() -> None:
     assert "Hand history" in output
     assert "SB: 0.5" in output
     assert "BB: 1" in output
+
+
+@pytest.mark.asyncio
+async def test_play_command_against_untrained_model() -> None:
+    process = await asyncio.create_subprocess_exec(
+        sys.executable,
+        "-m",
+        "poker.cli",
+        "play",
+        "--model",
+        stdin=asyncio.subprocess.PIPE,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    stdout, stderr = await asyncio.wait_for(
+        process.communicate(b"f\nq\n"), timeout=60
+    )
+    assert process.returncode == 0, stderr.decode()
+    output = stdout.decode()
+    assert "untrained model" in output
+    assert "Your cards:" in output
+    assert "Hand result" in output

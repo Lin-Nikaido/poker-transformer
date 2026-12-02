@@ -2,6 +2,7 @@
 .tmp/
 .keys/
 .ruff_cache/
+/.worktrees/
 
 # npm
 package-lock.json

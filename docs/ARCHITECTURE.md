@@ -83,7 +83,7 @@ collects the learner's trajectory through the existing observer contract;
 `PpoUpdater` updates the same `learner.model` parameters. The first opponents
 are random, and later opponents use a distinct frozen copy from the previous
 epoch. Application functions handle checkpoint I/O and reporting via injected
-ports. The `learn` CLI and trained-model play remain roadmap work.
+ports. The CLI composes training dependencies and loads checkpoints for inference and play.
 
 For each training hand, `SelfPlayTrainer` creates a fresh 100 BB game and calls
 `GameRunner.run_hand` with a `RolloutGameObserver`. The runner requests and

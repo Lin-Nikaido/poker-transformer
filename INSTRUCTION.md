@@ -165,7 +165,7 @@ The Step 01 MVP specification has been agreed with the user:
   opponent-pool state. Record configuration, seeds, rewards, update metrics,
   and policy versions. Dependencies: 07, 09.
 
-- [ ] **12. Implement inference and CLI commands.**
+- [x] **12. Implement inference and CLI commands.**
   Load a checkpoint and return legal actions from observations. Share
   preprocessing between training and inference. Expose the agreed training,
   inference, and evaluation entry points. Dependencies: 11.
@@ -318,7 +318,7 @@ The Step 01 MVP specification has been agreed with the user:
 
 - Step 07 was merged in PR #7. `SelfPlayTrainer` receives a seat seed;
   `CollectionSeeds` derives separate engine, seat, and player seeds for training
-  and evaluation. The future CLI composes and seeds those components.
+  and evaluation. The training CLI composes and seeds those components.
 - Step 08 provides a shared `ObservationEncoder` and structured
   `EncodedObservation` for training and inference. Each input is a 128 by 243
   action-vector matrix for six seated players, with the current decision after
@@ -351,12 +351,20 @@ The Step 01 MVP specification has been agreed with the user:
   training. The full-batch PPO updater may require smaller episode batches on
   limited memory. A checkpoint is taken only after a completed epoch.
 - Step 11 verification: Ruff format and lint, 194 unit tests, 28 integration
-  tests, and all 42 Archgate rules passed locally. Draft PR
-  [#11](https://github.com/Lin-Nikaido/poker-transformer/pull/11) targets `dev`;
-  all six CI checks passed on `15faa3d`. Check the latest head's CI and review
-  status before merge.
-  Step 12 remains responsible for the training/inference CLI and loading a
-  checkpoint for inference; Step 13 remains responsible for fixed evaluation.
+  tests, and all 42 Archgate rules passed locally. PR
+  [#11](https://github.com/Lin-Nikaido/poker-transformer/pull/11) was merged
+  into `dev` at `d0b2f8c`; all six CI checks passed on its final head `95bd12c`.
+- Step 12 adds `learn`, `infer`, and `evaluate` CLI entry points and checkpoint
+  loading for `play`. Evaluation currently displays saved training metrics only;
+  it does not estimate playing strength. New training seeds Python and PyTorch
+  before constructing the model. Resume restores the checkpoint configuration,
+  episode count and random streams; `--epochs` specifies additional epochs.
+  Inference consumes a DecisionRequest JSON and returns a PlayerDecision JSON.
+  Six-player encoding is still required. Full-batch PPO can exhaust memory for
+  large episode counts. Step 13 owns fixed-opponent match evaluation.
+- Step 12 local verification: Ruff format and lint passed; 195 unit tests and
+  29 integration tests passed; all 42 Archgate rules passed. PR and CI status
+  must be checked on the current branch after publication.
 
 ## Future Extension
 

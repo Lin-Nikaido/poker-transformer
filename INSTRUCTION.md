@@ -156,7 +156,7 @@ The Step 01 MVP specification has been agreed with the user:
   05.5. Complete the policy interface needed to select a constructed or trained
   model as an opponent. Dependencies: 05, 09.
 
-- [ ] **11. Implement RL updates, self-play opponents, and checkpoints.**
+- [x] **11. Implement RL updates, self-play opponents, and checkpoints.**
   Connect self-play collection to the Transformer and implement the selected
   algorithm's policy and value updates as applicable. Manage frozen historical
   opponents and their sampling alongside current-policy self-play. Verify a small
@@ -350,7 +350,9 @@ The Step 01 MVP specification has been agreed with the user:
   training. The full-batch PPO updater may require smaller episode batches on
   limited memory. A checkpoint is taken only after a completed epoch.
 - Step 11 verification: Ruff format and lint, 193 unit tests, 28 integration
-  tests, and all 42 Archgate rules passed locally. PR creation and CI are pending.
+  tests, and all 42 Archgate rules passed locally. Draft PR
+  [#11](https://github.com/Lin-Nikaido/poker-transformer/pull/11) targets `dev`;
+  check its latest CI and review status before merge.
   Step 12 remains responsible for the training/inference CLI and loading a
   checkpoint for inference; Step 13 remains responsible for fixed evaluation.
 

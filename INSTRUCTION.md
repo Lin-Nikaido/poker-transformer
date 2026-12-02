@@ -352,7 +352,8 @@ The Step 01 MVP specification has been agreed with the user:
 - Step 11 verification: Ruff format and lint, 193 unit tests, 28 integration
   tests, and all 42 Archgate rules passed locally. Draft PR
   [#11](https://github.com/Lin-Nikaido/poker-transformer/pull/11) targets `dev`;
-  check its latest CI and review status before merge.
+  all six CI checks passed on `15faa3d`. Check the latest head's CI and review
+  status before merge.
   Step 12 remains responsible for the training/inference CLI and loading a
   checkpoint for inference; Step 13 remains responsible for fixed evaluation.
 

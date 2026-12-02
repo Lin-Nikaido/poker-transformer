@@ -50,10 +50,10 @@ GameRunner owns seating, rotation, and the asynchronous run_hand method that dri
 seated players through one hand; BaseGameEngine executes the poker rules for that
 hand. HumanPlayer uses an async input port. ModelPlayer owns a reference to
 nn.Module and an injected encoder. RolloutGameObserver and future SelfPlayTrainer
-and PPOUpdater belong in Core.
+and PpoUpdater belong in Core.
 SelfPlayTrainer runs GameRunner.run_hand with a RolloutGameObserver, a concrete
 BaseGameObserver that collects learner decisions and attaches terminal rewards.
-PPOUpdater updates the learner model. The first opponents are random; subsequent
+PpoUpdater updates the learner model. The first opponents are random; subsequent
 epochs use an independent frozen copy from the previous epoch. Each training
 hand starts with fresh 100 BB stacks. Terminal reward is net chip profit divided
 by the initial big blind; intermediate rewards are zero.

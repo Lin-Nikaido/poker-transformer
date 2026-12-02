@@ -68,7 +68,7 @@ async def play_usecase(*, game_runner: GameRunner) -> HandResult:
 Core SelfPlayTrainer holds the learner, injected opponents and seeded engine,
 and collection counters, and runs fresh 100 BB hands through GameRunner.
 RolloutGameObserver implements BaseGameObserver and collects learner-local
-trajectories. Core PPOUpdater holds optimizer state and updates the same
+trajectories. Core PpoUpdater holds optimizer state and updates the same
 learner.model instance. Application learning functions coordinate collection,
 updates, frozen opponents, and an injected checkpoint port. Checkpoints are taken
 at completed epoch boundaries and include model and optimizer state, the frozen

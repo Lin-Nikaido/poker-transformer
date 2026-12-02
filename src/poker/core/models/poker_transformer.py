@@ -36,6 +36,42 @@ class PokerTransformer(nn.Module):
         observation: EncodedObservation,
     ) -> PolicyOutput:
         """Predict the current decision's logits and state value."""
+        result = self.forward_batch(observations=(observation,))
+        return PolicyOutput(result.action_logits[0], result.state_value[0])
+
+    def forward_batch(
+        self,
+        *,
+        observations: tuple[EncodedObservation, ...],
+    ) -> PolicyOutput:
+        """Predict each observation's current decision in a batch."""
+        if not observations:
+            raise ValueError("A batch must contain at least one observation")
+        for observation in observations:
+            self._validate_observation(observation=observation)
+        matrix = torch.stack([item.matrix for item in observations]).to(
+            device=self.input_projection.weight.device,
+            dtype=self.input_projection.weight.dtype,
+        )
+        mask = torch.stack([item.mask for item in observations]).to(
+            matrix.device
+        )
+        lengths = mask.sum(dim=1)
+        matrix = matrix.masked_fill(~mask.unsqueeze(-1), 0)
+        positions = torch.arange(SEQUENCE_LENGTH, device=matrix.device)
+        inputs = self.input_projection(matrix) + self.position_embedding(
+            positions
+        )
+        encoded = self.transformer(inputs, src_key_padding_mask=~mask)
+        current = encoded[
+            torch.arange(len(observations), device=matrix.device), lengths - 1
+        ]
+        return PolicyOutput(
+            self.action_head(current), self.value_head(current).squeeze(-1)
+        )
+
+    @staticmethod
+    def _validate_observation(*, observation: EncodedObservation) -> None:
         matrix, mask = observation.matrix, observation.mask
         if matrix.shape != (SEQUENCE_LENGTH, FEATURE_COUNT):
             raise ValueError("Invalid observation matrix shape")
@@ -50,20 +86,3 @@ class PokerTransformer(nn.Module):
             raise ValueError("Observation mask must be a nonempty prefix")
         if not bool(torch.isfinite(matrix[:length]).all()):
             raise ValueError("Valid observation rows must be finite")
-        matrix = matrix.to(
-            device=self.input_projection.weight.device,
-            dtype=self.input_projection.weight.dtype,
-        )
-        mask = mask.to(device=matrix.device)
-        matrix = matrix.masked_fill(~mask.unsqueeze(-1), 0)
-        positions = torch.arange(SEQUENCE_LENGTH, device=matrix.device)
-        inputs = self.input_projection(matrix) + self.position_embedding(
-            positions
-        )
-        encoded = self.transformer(
-            inputs.unsqueeze(0), src_key_padding_mask=(~mask).unsqueeze(0)
-        )
-        current = encoded[0, length - 1]
-        return PolicyOutput(
-            self.action_head(current), self.value_head(current).squeeze(-1)
-        )

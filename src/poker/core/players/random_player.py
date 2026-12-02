@@ -20,6 +20,7 @@ from poker.core.types.actions import BetSize
 from poker.core.types.decisions import DecisionRequest
 from poker.core.types.decisions import PlayerDecision
 from poker.core.types.primitives import Street
+from poker.core.types.training import RandomState
 
 
 DEFAULT_ACTION_WEIGHTS = {
@@ -70,6 +71,18 @@ class RandomPlayer(BasePlayer):
             self._action_weights = copy.deepcopy(DEFAULT_ACTION_WEIGHTS)
         else:
             self._action_weights = copy.deepcopy(action_weights)
+
+    def random_state(self) -> RandomState:
+        """Return the action sampler state."""
+        return self._random.getstate()
+
+    def restore_random_state(
+        self,
+        *,
+        state: RandomState,
+    ) -> None:
+        """Restore the action sampler state."""
+        self._random.setstate(state)
 
     async def _select_action_impl(
         self,

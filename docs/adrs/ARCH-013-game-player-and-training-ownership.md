@@ -3,7 +3,7 @@ id: ARCH-013
 title: Core GameRunner and Player Ownership with Function-only Use Cases
 domain: architecture
 status: active
-date: 2026-10-08
+date: 2026-12-02
 rules: true
 files:
   - 'src/poker/**/*.py'
@@ -57,7 +57,7 @@ Application contains use-case functions only. Inject Core objects and I/O ports
 through keyword arguments. Do not retain state in application classes, global
 variables, or closures. Function-local references to returned progress are allowed.
 GameRunner.run_hand is the common sequential execution method used by play_usecase
-and future rollout collection. The GameRunner that owns the roster and hand
+and rollout collection. The GameRunner that owns the roster and hand
 lifecycle also drives each seated player's action selection.
 
 ```python
@@ -68,10 +68,14 @@ async def play_usecase(*, game_runner: GameRunner) -> HandResult:
 Core SelfPlayTrainer holds the learner, injected opponents and seeded engine,
 and collection counters, and runs fresh 100 BB hands through GameRunner.
 RolloutGameObserver implements BaseGameObserver and collects learner-local
-trajectories. Core PPOUpdater will hold optimizer state
-and update the same learner.model instance. Application learn_usecase will call
-these methods and injected save/report ports. Frozen opponent management and the
-updater remain future work; PPO functionality is not implemented in this change.
+trajectories. Core PPOUpdater holds optimizer state and updates the same
+learner.model instance. Application learning functions coordinate collection,
+updates, frozen opponents, and an injected checkpoint port. Checkpoints are taken
+at completed epoch boundaries and include model and optimizer state, the frozen
+opponent, progress, configuration, metrics, and random stream states. The
+infrastructure adapter persists these asynchronously. The initial opponents are
+random; subsequent opponents share an independent frozen copy of the previous
+epoch's learner.
 
 ## Implementation Boundary
 
@@ -125,12 +129,14 @@ ModelPlayer performs the inference adaptation around its directly held module.
 
 **Do:**
 
-- Keep GameRunner, players, and future stateful learning components in Core.
+- Keep GameRunner, players, and stateful learning components in Core.
 - Use function-only application entry points and inject dependencies.
 - Keep PokerKit imports in infrastructure and PyTorch computation in Core.
 - Pass only player-local observation snapshots to Player implementations.
 - Attribute results and trajectories to stable player identities.
 - Keep a frozen opponent's weights independent from the updated learner's weights.
+- Restore every collection random stream and the global Python and PyTorch RNGs
+  when resuming an epoch-boundary checkpoint.
 
 **Don't:**
 

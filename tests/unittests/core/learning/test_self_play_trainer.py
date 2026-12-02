@@ -9,12 +9,46 @@
 from decimal import Decimal
 
 import pytest
+import torch
 
+from poker.core.encoding.observation_encoder import ObservationEncoder
 from poker.core.game_runner.game_runner import GameRunner
 from poker.core.learning.self_play_trainer import SelfPlayTrainer
+from poker.core.models.poker_transformer import PokerTransformer
+from poker.core.players.model_player import ModelPlayer
 from poker.core.players.random_player import RandomPlayer
 from poker.core.types.rollout import CollectionSeeds
 from poker.infrastructure.game_engine.pokerkit_engine import PokerKitGameEngine
+
+
+@pytest.mark.asyncio
+async def test_restored_stream_replays_next_hand() -> None:
+    def make() -> SelfPlayTrainer:
+        torch.manual_seed(17)
+        return SelfPlayTrainer(
+            learner=ModelPlayer(
+                model=PokerTransformer(), encoder=ObservationEncoder(), seed=1
+            ),
+            opponents=tuple(RandomPlayer(seed=i) for i in range(5)),
+            engine=PokerKitGameEngine(seed=2),
+            seat_seed=3,
+        )
+
+    trainer = make()
+    await trainer.collect_batch(episode_count=1)
+    state = trainer.snapshot()
+    expected = await trainer.collect_batch(episode_count=1)
+    restored = make()
+    restored.restore(state=state)
+    actual = await restored.collect_batch(episode_count=1)
+    assert actual[0].learner_seat == expected[0].learner_seat
+    assert (
+        actual[0].trajectory.terminal_reward
+        == expected[0].trajectory.terminal_reward
+    )
+    assert [d.decision.action for d in actual[0].trajectory.decisions] == [
+        d.decision.action for d in expected[0].trajectory.decisions
+    ]
 
 
 @pytest.mark.asyncio

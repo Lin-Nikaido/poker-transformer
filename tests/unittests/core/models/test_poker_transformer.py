@@ -12,6 +12,28 @@ from tests.mockups.ids import mock_uuid
 from tests.mockups.models import make_request
 
 
+def test_batched_predictions_match_single_observations() -> None:
+    model = PokerTransformer().eval()
+    observations = tuple(
+        EncodedObservation(
+            matrix=torch.randn(128, 243), mask=torch.arange(128) < length
+        )
+        for length in (1, 3)
+    )
+    batch = model.forward_batch(observations=observations)
+    for index, observation in enumerate(observations):
+        single = model(observation=observation)
+        torch.testing.assert_close(
+            batch.action_logits[index],
+            single.action_logits,
+            atol=1e-6,
+            rtol=1e-5,
+        )
+        torch.testing.assert_close(
+            batch.state_value[index], single.state_value, atol=1e-6, rtol=1e-5
+        )
+
+
 def test_output_shapes_and_gradients() -> None:
     model = PokerTransformer()
     observation = EncodedObservation(

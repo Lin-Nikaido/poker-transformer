@@ -5,6 +5,8 @@
 from abc import ABC
 from abc import abstractmethod
 
+from poker.core.types.training import TrainingCheckpoint
+
 
 class BaseCheckpointStore(ABC):
     """Store and retrieve a training checkpoint."""
@@ -13,12 +15,12 @@ class BaseCheckpointStore(ABC):
     async def save(
         self,
         *,
-        checkpoint: dict[str, object],
+        checkpoint: TrainingCheckpoint,
     ) -> None:
         """Persist an epoch-boundary checkpoint."""
         ...
 
     @abstractmethod
-    async def load(self) -> dict[str, object]:
+    async def load(self) -> TrainingCheckpoint:
         """Load an epoch-boundary checkpoint."""
         ...

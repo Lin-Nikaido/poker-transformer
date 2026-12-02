@@ -123,12 +123,36 @@ async def test_resume_returns_loaded_checkpoint() -> None:
 @pytest.mark.asyncio
 async def test_rejects_incompatible_checkpoint() -> None:
     trainer, updater = make_training()
+    save_store = AsyncMock(spec=BaseCheckpointStore)
+    metrics = EpochResult(
+        epoch=0,
+        policy_version="0",
+        episodes=1,
+        mean_reward=1.0,
+        decisions=1,
+        policy_loss=0.1,
+        value_loss=0.2,
+        entropy=0.3,
+    )
+    with patch(
+        "poker.application.learning.learn_usecase._collect_and_update",
+        new=AsyncMock(return_value=metrics),
+    ):
+        await learn_epoch_usecase(
+            trainer=trainer,
+            updater=updater,
+            seeds=CollectionSeeds(root=1),
+            epoch=0,
+            episode_count=1,
+            store=save_store,
+        )
+    checkpoint = save_store.save.await_args.kwargs["checkpoint"]
     store = AsyncMock(spec=BaseCheckpointStore)
-    store.load.return_value = {"format_version": 2}
+    store.load.return_value = checkpoint
     with pytest.raises(ValueError, match="Incompatible"):
         await resume_learning_usecase(
             trainer=trainer,
             updater=updater,
-            seeds=CollectionSeeds(root=1),
+            seeds=CollectionSeeds(root=2),
             store=store,
         )

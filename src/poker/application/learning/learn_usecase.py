@@ -4,19 +4,28 @@
 
 import copy
 import random
-from dataclasses import asdict
-from typing import cast
 
 import torch
 
 from poker.core.learning.ppo_updater import PpoUpdater
-from poker.core.learning.self_play_trainer import CollectionState
 from poker.core.learning.self_play_trainer import SelfPlayTrainer
 from poker.core.players.model_player import ModelPlayer
 from poker.core.players.random_player import RandomPlayer
 from poker.core.ports.checkpoint_store import BaseCheckpointStore
 from poker.core.types.rollout import CollectionSeeds
 from poker.core.types.training import EpochResult
+from poker.core.types.training import PpoConfig
+from poker.core.types.training import TrainingCheckpoint
+
+
+def _ppo_config(*, updater: PpoUpdater) -> PpoConfig:
+    return PpoConfig(
+        learning_rate=updater.learning_rate,
+        clip=updater.clip,
+        value_coefficient=updater.value_coefficient,
+        entropy_coefficient=updater.entropy_coefficient,
+        update_epochs=updater.update_epochs,
+    )
 
 
 def _learner(
@@ -94,24 +103,16 @@ async def learn_epoch_usecase(
                 raise ValueError(
                     "Opponents must use the previous frozen policy"
                 )
-    history: list[object] = []
+    history: tuple[EpochResult, ...] = ()
     if epoch:
         previous = await store.load()
         if (
-            previous.get("epoch") != epoch
-            or previous.get("root_seed") != seeds.root
-            or not isinstance(previous.get("history"), list)
-            or previous.get("ppo_config")
-            != (
-                updater.learning_rate,
-                updater.clip,
-                updater.value_coefficient,
-                updater.entropy_coefficient,
-                updater.update_epochs,
-            )
+            previous.epoch != epoch
+            or previous.root_seed != seeds.root
+            or previous.ppo_config != _ppo_config(updater=updater)
         ):
             raise ValueError("Checkpoint history does not match current epoch")
-        history = cast(list[object], previous["history"])
+        history = previous.history
     result = await _collect_and_update(
         trainer=trainer,
         updater=updater,
@@ -125,27 +126,20 @@ async def learn_epoch_usecase(
     opponent = trainer.opponents[0]
     if not isinstance(opponent, ModelPlayer):
         raise ValueError("Expected frozen model opponent")
-    checkpoint: dict[str, object] = {
-        "format_version": 1,
-        "epoch": epoch + 1,
-        "root_seed": seeds.root,
-        "model": dict(updater.model.state_dict()),
-        "opponent_model": dict(opponent.model.state_dict()),
-        "opponent_version": opponent.policy_version,
-        "optimizer": updater.optimizer.state_dict(),
-        "ppo_config": (
-            updater.learning_rate,
-            updater.clip,
-            updater.value_coefficient,
-            updater.entropy_coefficient,
-            updater.update_epochs,
-        ),
-        "collection": asdict(trainer.snapshot()),
-        "torch_rng": torch.get_rng_state(),
-        "python_rng": random.getstate(),
-        "history": [*history, asdict(result)],
-        "episode_count": episode_count,
-    }
+    checkpoint = TrainingCheckpoint(
+        epoch=epoch + 1,
+        root_seed=seeds.root,
+        model=dict(updater.model.state_dict()),
+        opponent_model=dict(opponent.model.state_dict()),
+        opponent_version=opponent.policy_version,
+        optimizer=updater.optimizer.state_dict(),
+        ppo_config=_ppo_config(updater=updater),
+        collection=trainer.snapshot(),
+        torch_rng=torch.get_rng_state(),
+        python_rng=random.getstate(),
+        history=(*history, result),
+        episode_count=episode_count,
+    )
     await store.save(checkpoint=checkpoint)
     return result
 
@@ -180,59 +174,34 @@ async def resume_learning_usecase(
     updater: PpoUpdater,
     seeds: CollectionSeeds,
     store: BaseCheckpointStore,
-) -> dict[str, object]:
+) -> TrainingCheckpoint:
     """Restore and return the checkpoint containing the next epoch number."""
     learner = _learner(trainer=trainer, updater=updater)
     checkpoint = await store.load()
     if (
-        checkpoint.get("format_version") != 1
-        or checkpoint.get("root_seed") != seeds.root
-        or checkpoint.get("ppo_config")
-        != (
-            updater.learning_rate,
-            updater.clip,
-            updater.value_coefficient,
-            updater.entropy_coefficient,
-            updater.update_epochs,
-        )
+        checkpoint.root_seed != seeds.root
+        or checkpoint.ppo_config != _ppo_config(updater=updater)
     ):
         raise ValueError("Incompatible training checkpoint")
-    epoch = checkpoint.get("epoch")
-    collection = checkpoint.get("collection")
+    epoch = checkpoint.epoch
+    collection = checkpoint.collection
     if (
-        not isinstance(epoch, int)
-        or epoch < 1
-        or not isinstance(collection, dict)
-        or collection.get("seat_seed") != seeds.training_seat
-        or collection.get("engine_seed") != seeds.training_engine
-        or checkpoint.get("opponent_version") != str(epoch - 1)
+        collection.seat_seed != seeds.training_seat
+        or collection.engine_seed != seeds.training_engine
+        or checkpoint.opponent_version != str(epoch - 1)
     ):
         raise ValueError("Invalid training checkpoint progress")
-    model_state = checkpoint["model"]
-    if not isinstance(model_state, dict):
-        raise ValueError("Invalid model state")
-    updater.model.load_state_dict(model_state)
-    optimizer_state = checkpoint["optimizer"]
-    if not isinstance(optimizer_state, dict):
-        raise ValueError("Invalid optimizer state")
-    updater.optimizer.load_state_dict(optimizer_state)
+    updater.model.load_state_dict(checkpoint.model)
+    updater.optimizer.load_state_dict(checkpoint.optimizer)
     learner.policy_version = str(epoch)
     _set_frozen_opponents(
         trainer=trainer, updater=updater, seeds=seeds, epoch=epoch
     )
     opponent = trainer.opponents[0]
-    if not isinstance(opponent, ModelPlayer) or checkpoint.get(
-        "opponent_version"
-    ) != str(epoch - 1):
+    if not isinstance(opponent, ModelPlayer):
         raise ValueError("Incompatible frozen opponent")
-    opponent_state = checkpoint["opponent_model"]
-    if not isinstance(opponent_state, dict):
-        raise ValueError("Invalid opponent state")
-    opponent.model.load_state_dict(opponent_state)
-    trainer.restore(state=CollectionState(**collection))
-    torch.set_rng_state(cast(torch.Tensor, checkpoint["torch_rng"]))
-    python_rng = checkpoint["python_rng"]
-    if not isinstance(python_rng, tuple):
-        raise ValueError("Invalid Python random state")
-    random.setstate(python_rng)
+    opponent.model.load_state_dict(checkpoint.opponent_model)
+    trainer.restore(state=collection)
+    torch.set_rng_state(checkpoint.torch_rng)
+    random.setstate(checkpoint.python_rng)
     return checkpoint

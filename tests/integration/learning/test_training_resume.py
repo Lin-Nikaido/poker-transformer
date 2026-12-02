@@ -4,6 +4,7 @@ import random
 
 import pytest
 import torch
+from pydantic import ValidationError
 
 from poker.application.learning.learn_usecase import learn_epoch_usecase
 from poker.application.learning.learn_usecase import resume_learning_usecase
@@ -14,6 +15,7 @@ from poker.core.models.poker_transformer import PokerTransformer
 from poker.core.players.model_player import ModelPlayer
 from poker.core.players.random_player import RandomPlayer
 from poker.core.types.rollout import CollectionSeeds
+from poker.core.types.training import TrainingCheckpoint
 from poker.infrastructure.checkpoint.file_checkpoint_store import (
     FileCheckpointStore,
 )
@@ -69,8 +71,11 @@ async def test_resume_matches_uninterrupted_training(tmp_path) -> None:
         store=store,
     )
     saved = await store.load()
-    assert len(saved["history"]) == 2
-    assert saved["opponent_version"] == "1"
+    assert isinstance(saved, TrainingCheckpoint)
+    with pytest.raises(ValidationError):
+        TrainingCheckpoint.model_validate(saved.model_dump() | {"epoch": 0})
+    assert len(saved.history) == 2
+    assert saved.opponent_version == "1"
     for name, value in frozen.state_dict().items():
         torch.testing.assert_close(value, before[name])
     # Replay from the first epoch's checkpoint in a separate file.
@@ -91,9 +96,9 @@ async def test_resume_matches_uninterrupted_training(tmp_path) -> None:
         seeds=seeds,
         store=first_store,
     )
-    assert checkpoint["epoch"] == 1
-    assert random.getstate() == checkpoint["python_rng"]
-    torch.testing.assert_close(torch.get_rng_state(), checkpoint["torch_rng"])
+    assert checkpoint.epoch == 1
+    assert random.getstate() == checkpoint.python_rng
+    torch.testing.assert_close(torch.get_rng_state(), checkpoint.torch_rng)
     actual = await learn_epoch_usecase(
         trainer=replay_trainer,
         updater=replay_updater,

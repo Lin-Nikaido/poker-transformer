@@ -11,6 +11,7 @@ from pathlib import Path
 import torch
 
 from poker.core.ports.checkpoint_store import BaseCheckpointStore
+from poker.core.types.training import TrainingCheckpoint
 
 
 class FileCheckpointStore(BaseCheckpointStore):
@@ -26,7 +27,7 @@ class FileCheckpointStore(BaseCheckpointStore):
     async def save(
         self,
         *,
-        checkpoint: dict[str, object],
+        checkpoint: TrainingCheckpoint,
     ) -> None:
         """Write the checkpoint without blocking the event loop."""
         await asyncio.to_thread(self._save, checkpoint=checkpoint)
@@ -34,7 +35,7 @@ class FileCheckpointStore(BaseCheckpointStore):
     def _save(
         self,
         *,
-        checkpoint: dict[str, object],
+        checkpoint: TrainingCheckpoint,
     ) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         fd, name = tempfile.mkstemp(
@@ -42,20 +43,16 @@ class FileCheckpointStore(BaseCheckpointStore):
         )
         try:
             with os.fdopen(fd, "wb") as stream:
-                torch.save(checkpoint, stream)
+                torch.save(checkpoint.model_dump(), stream)
             os.replace(name, self.path)
         finally:
             if os.path.exists(name):
                 os.unlink(name)
 
-    async def load(self) -> dict[str, object]:
+    async def load(self) -> TrainingCheckpoint:
         """Read a restricted tensor-and-primitive checkpoint."""
         load = partial(
             torch.load, f=self.path, map_location="cpu", weights_only=True
         )
         result: object = await asyncio.to_thread(load)
-        if not isinstance(result, dict) or not all(
-            isinstance(key, str) for key in result
-        ):
-            raise ValueError("Invalid training checkpoint")
-        return result
+        return TrainingCheckpoint.model_validate(result)

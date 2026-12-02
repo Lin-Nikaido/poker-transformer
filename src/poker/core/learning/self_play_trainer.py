@@ -8,7 +8,6 @@
 # developer team.
 """Collect independent self-play hands for one learner."""
 
-from dataclasses import dataclass
 from decimal import Decimal
 from random import Random
 
@@ -21,19 +20,7 @@ from poker.core.players.base_player import BasePlayer
 from poker.core.players.model_player import ModelPlayer
 from poker.core.players.random_player import RandomPlayer
 from poker.core.types.rollout import RolloutEpisode
-from poker.core.types.training import RandomState
-
-
-@dataclass(frozen=True)
-class CollectionState:
-    """Random streams and progress at a completed hand boundary."""
-
-    seat_seed: int
-    engine_seed: int | None
-    episode_count: int
-    seat_random: RandomState
-    engine_random: RandomState
-    player_random: tuple[RandomState | Tensor, ...]
+from poker.core.types.training import CollectionState
 
 
 class SelfPlayTrainer:

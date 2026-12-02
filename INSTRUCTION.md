@@ -346,10 +346,11 @@ The Step 01 MVP specification has been agreed with the user:
   batched decision evaluation, masked PPO updates, independent frozen opponents,
   and epoch-boundary checkpoint save/resume. Checkpoints include optimizer,
   collection and global RNG states, configuration, policy versions and metrics.
+  `TrainingCheckpoint` and its nested Pydantic models define the storage contract.
   A collect-update-resume integration test compares the result with uninterrupted
   training. The full-batch PPO updater may require smaller episode batches on
   limited memory. A checkpoint is taken only after a completed epoch.
-- Step 11 verification: Ruff format and lint, 193 unit tests, 28 integration
+- Step 11 verification: Ruff format and lint, 194 unit tests, 28 integration
   tests, and all 42 Archgate rules passed locally. Draft PR
   [#11](https://github.com/Lin-Nikaido/poker-transformer/pull/11) targets `dev`;
   all six CI checks passed on `15faa3d`. Check the latest head's CI and review

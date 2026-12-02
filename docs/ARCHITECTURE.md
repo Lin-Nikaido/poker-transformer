@@ -32,7 +32,7 @@ Dependencies point inward: command-line and infrastructure adapters connect to
 application/core contracts; domain logic does not import CLI, application, or
 infrastructure modules. ModelPlayer directly holds its PyTorch `nn.Module` in
 `core/`. Application functions do not retain state in classes, globals, or closures.
-GameRunner, RolloutGameObserver, SelfPlayTrainer, and future PPOUpdater own domain and
+GameRunner, RolloutGameObserver, SelfPlayTrainer, and PPOUpdater own domain and
 learning state in Core. Application connects their methods with save/report ports.
 Inject dependencies explicitly; do not introduce shared mutable game registries.
 Define project-specific exceptions in `core/types/exceptions.py`.
@@ -60,7 +60,7 @@ sizing policy. Model sampling metadata retains its original action index.
 
 `HumanPlayer` awaits an injected input port. `ModelPlayer.model` is the supplied
 `nn.Module`, shared if desired by five opponents, with a separate sampling
-generator per player. Its encoder is injected and is shared with future training.
+generator per player. Its encoder is injected and shared with training.
 Action selection applies a legal mask to 15 logits and preserves sampling metadata.
 `GameRunner.run_hand()` drives both player kinds and owns the sequential hand
 lifecycle. `play_usecase` is a thin asynchronous function that delegates to this method.
@@ -80,24 +80,28 @@ The planned `poker learn` command calls a function-only `learn_usecase`. Core
 `SelfPlayTrainer` holds the learner and training counters and runs
 one learner against five injected opponents; `RolloutGameObserver`
 collects the learner's trajectory through the existing observer contract;
-`PPOUpdater` will update the same `learner.model` parameters. The first opponents
+`PPOUpdater` updates the same `learner.model` parameters. The first opponents
 are random, and later opponents use a distinct frozen copy from the previous
 epoch. Application functions handle checkpoint I/O and reporting via injected
-ports. The updater, checkpoint
-handling, the `learn` CLI, and trained-model play are still roadmap work.
+ports. The `learn` CLI and trained-model play remain roadmap work.
 
 For each training hand, `SelfPlayTrainer` creates a fresh 100 BB game and calls
 `GameRunner.run_hand` with a `RolloutGameObserver`. The runner requests and
 applies each player's decision, then notifies the observer. The observer keeps
 the learner's decisions in order and attaches its terminal reward from
-`HandResult`. Passing trajectories to `PPOUpdater` and creating frozen opponents
-remain future work. `CollectionSeeds` derives distinct engine, seat, and player
+`HandResult`. `PPOUpdater` computes masked PPO losses over the saved decisions
+using the hand's final reward as the undiscounted return. It performs multiple
+full-batch optimizer steps. `CollectionSeeds` derives distinct engine, seat, and player
 seeds for training and evaluation from a root. The composition boundary distributes
 these seeds when constructing the engine, players, and trainer; it must create
 separate instances for evaluation. The trainer receives only its seat seed and
 does not derive or validate engine seeds. The engine is reused sequentially with
 fresh hand state and its own deck random stream. PokerKit state setup still
-consumes global random state before the adapter replaces the deck.
+consumes global random state before the adapter replaces the deck. Checkpoints
+are written at epoch boundaries and preserve collection streams, Python and
+PyTorch global RNGs, model, optimizer, frozen opponent, metrics, and progress.
+Model initialization is supplied by the caller; to reproduce a new run from
+scratch, seed PyTorch before constructing the model. Resume restores its saved RNG.
 
 The `poker play` CLI supports one human against five random players across hands.
 
@@ -135,7 +139,7 @@ Cross-boundary tests belong under `tests/integration/`. See
 ## Observation encoding
 
 `ObservationEncoder` converts a six-player `PlayerObservation` into the same
-`EncodedObservation` used by inference and future training. It returns a
+`EncodedObservation` used by inference and training. It returns a
 `float32` matrix of shape `[128, 243]` and a boolean validity mask of length
 128. The most recent 127 history actions are retained in chronological order,
 followed by one current-decision row. Remaining rows are zero-padded at the
@@ -180,7 +184,8 @@ the current snapshot and are not predictions for earlier decisions.
 
 `ModelPlayer` masks illegal logits and records the selected index, log
 probability, policy version, and state value. Training and inference use the same
-observation encoder. PPO updates, frozen opponents, checkpoints, fixed evaluation,
-and encoding fewer than six seated players remain future work. In particular,
+observation encoder. `PokerTransformer.forward_batch` evaluates independent
+decision snapshots together; historical rows are not independent examples.
+Fixed evaluation and encoding fewer than six seated players remain future work. In particular,
 the existing two-to-six-player interactive game cannot use this encoder after a
 sit-out without a separately designed short-handed representation.

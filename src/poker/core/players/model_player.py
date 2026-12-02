@@ -41,6 +41,18 @@ class ModelPlayer(BasePlayer):
         self.policy_version = policy_version
         self.generator = torch.Generator(device="cpu").manual_seed(seed)
 
+    def random_state(self) -> torch.Tensor:
+        """Return the action sampler state."""
+        return self.generator.get_state().clone()
+
+    def restore_random_state(
+        self,
+        *,
+        state: torch.Tensor,
+    ) -> None:
+        """Restore the action sampler state."""
+        self.generator.set_state(state)
+
     async def _select_action_impl(
         self,
         *,

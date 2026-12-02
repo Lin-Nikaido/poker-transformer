@@ -37,6 +37,7 @@ from poker.core.types.primitives import Street
 from poker.core.types.table import BlindPosting
 from poker.core.types.table import PlayerObservation
 from poker.core.types.table import TableState
+from poker.core.types.training import RandomState
 
 
 SEATS = tuple(Seat)
@@ -66,6 +67,20 @@ class PokerKitGameEngine(BaseGameEngine):
         self._street = Street.PREFLOP
         self._native_seats = POKERKIT_SEATS
         self._public_seats = SEATS
+
+    def random_state(self) -> RandomState:
+        """Return the shuffled-deck generator state."""
+        return self._random.getstate()
+
+    def restore_random_state(
+        self,
+        *,
+        state: RandomState,
+    ) -> None:
+        """Restore the shuffled-deck generator state between hands."""
+        if self._state is not None and not self.is_terminal:
+            raise ValueError("Cannot restore during a hand")
+        self._random.setstate(state)
 
     def start_hand(
         self,

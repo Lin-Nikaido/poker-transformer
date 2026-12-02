@@ -15,6 +15,7 @@ from poker.core.types.legal_actions import LegalActions
 from poker.core.types.primitives import Seat
 from poker.core.types.table import PlayerObservation
 from poker.core.types.table import TableState
+from poker.core.types.training import RandomState
 
 
 class BaseGameEngine(ABC):
@@ -32,6 +33,18 @@ class BaseGameEngine(ABC):
     def seed(self) -> int | None:
         """Return the seed used to initialize this engine."""
         return self._seed
+
+    def random_state(self) -> RandomState:
+        """Return the engine sampler state when supported."""
+        raise NotImplementedError
+
+    def restore_random_state(
+        self,
+        *,
+        state: RandomState,
+    ) -> None:
+        """Restore the engine sampler state when supported."""
+        raise NotImplementedError
 
     @abstractmethod
     def get_table_state(self) -> TableState:

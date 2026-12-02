@@ -49,10 +49,10 @@ The Step 01 MVP specification has been agreed with the user:
 - BasePlayer has HumanPlayer and ModelPlayer implementations. ModelPlayer holds
   `model: nn.Module` directly, with an injected observation encoder and its own
   sampling generator. No mandatory Policy wrapper owns the module.
-- GameRunner.run_hand is shared by play and future rollout collection. Application
+- GameRunner.run_hand is shared by play and rollout collection. Application
   play_usecase only calls that method and passes injected observers through.
 - Future Core SelfPlayTrainer owns the learner and training counters and runs hands;
-  RolloutGameObserver gathers learner-local experience, and future PPOUpdater updates the
+  RolloutGameObserver gathers learner-local experience, and PPOUpdater updates the
   same learner.model instance. Frozen opponent weights are independent copies.
 - Planned CLI names are `learn` and `play`. Complete play uses one human and five
   model players; a random baseline is a pre-training smoke test.
@@ -326,24 +326,33 @@ The Step 01 MVP specification has been agreed with the user:
   PR #8 was merged at `350a109`; all six CI checks passed on `df7e0e5`. Local checks passed:
   Ruff, 175 unit tests, 26 integration tests, and all 42 Archgate rules.
 - PokerKit state initialization consumes process-global random state before the
-  seeded deck replaces it. Advantages, PPO updates, frozen
-  opponents, RNG-inclusive checkpoints, and fixed evaluation remain future work.
+  seeded deck replaces it. Fixed evaluation remains future work.
 - Step 09 adds `PokerTransformer`, returning `PolicyOutput` with action logits
   and the current decision's state value. ModelPlayer records the state value in
-  PolicyTrace. PPO updates, frozen opponents, checkpoints, fixed evaluation, and
-  short-handed encoding remain future work.
+  PolicyTrace. Fixed evaluation and short-handed encoding remain future work.
 - Step 09 local verification: Ruff format and lint passed; 181 unit tests and
   26 integration tests passed; Archgate passed all 42 rules. The model processes
-  one observation per call; batched PPO updates remain to be designed in Step 11.
+  one observation per call at the time of Step 09.
 - Step 09 was merged in PR [#9](https://github.com/Lin-Nikaido/poker-transformer/pull/9) at `9821694`; all six CI checks passed on `305fa88`.
 
 - Step 10: `poker play --model` selects an untrained model; an existing model
   can be injected into the play session. Model play ends if a player sits out.
   Checkpoint saving belongs to Step 11 and loading to Step 12.
 - Step 10 local verification: Ruff passed, 183 unit tests and 27 integration
-  tests passed, and Archgate passed all 42 rules. Implementation is in draft
-  PR [#10](https://github.com/Lin-Nikaido/poker-transformer/pull/10); check
-  its current CI and review status before merge.
+  tests passed, and Archgate passed all 42 rules. PR
+  [#10](https://github.com/Lin-Nikaido/poker-transformer/pull/10) was merged
+  into dev at `de3cb47`; all six CI checks passed on `dfdc8b3`.
+- Step 11 implementation on `codex/step-11-ppo`, based on `de3cb47`, adds
+  batched decision evaluation, masked PPO updates, independent frozen opponents,
+  and epoch-boundary checkpoint save/resume. Checkpoints include optimizer,
+  collection and global RNG states, configuration, policy versions and metrics.
+  A collect-update-resume integration test compares the result with uninterrupted
+  training. The full-batch PPO updater may require smaller episode batches on
+  limited memory. A checkpoint is taken only after a completed epoch.
+- Step 11 verification: Ruff format and lint, 193 unit tests, 28 integration
+  tests, and all 42 Archgate rules passed locally. PR creation and CI are pending.
+  Step 12 remains responsible for the training/inference CLI and loading a
+  checkpoint for inference; Step 13 remains responsible for fixed evaluation.
 
 ## Future Extension
 

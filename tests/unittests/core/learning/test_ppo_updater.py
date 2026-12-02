@@ -6,7 +6,7 @@ import pytest
 import torch
 
 from poker.core.encoding.observation_encoder import ObservationEncoder
-from poker.core.learning.ppo_updater import PPOUpdater
+from poker.core.learning.ppo_updater import PpoUpdater
 from poker.core.models.poker_transformer import PokerTransformer
 from poker.core.types.actions import Action
 from poker.core.types.actions import ActionKind
@@ -53,7 +53,7 @@ def make_episode(*, version: str = "v1", trace: bool = True) -> RolloutEpisode:
 
 def test_ppo_updates_model() -> None:
     model = PokerTransformer()
-    updater = PPOUpdater(model=model, encoder=ObservationEncoder())
+    updater = PpoUpdater(model=model, encoder=ObservationEncoder())
     before = model.action_head.weight.detach().clone()
     metrics = updater.update(episodes=(make_episode(),), policy_version="v1")
     assert metrics.decisions == 1
@@ -62,7 +62,7 @@ def test_ppo_updates_model() -> None:
 
 def test_ppo_runs_multiple_optimization_steps() -> None:
     model = PokerTransformer()
-    updater = PPOUpdater(
+    updater = PpoUpdater(
         model=model, encoder=ObservationEncoder(), update_epochs=3
     )
     updater.update(episodes=(make_episode(),), policy_version="v1")
@@ -75,7 +75,7 @@ def test_ppo_runs_multiple_optimization_steps() -> None:
     "episode", [make_episode(version="old"), make_episode(trace=False)]
 )
 def test_rejects_unusable_trajectories(episode: RolloutEpisode) -> None:
-    updater = PPOUpdater(
+    updater = PpoUpdater(
         model=PokerTransformer(), encoder=ObservationEncoder()
     )
     with pytest.raises(ValueError):

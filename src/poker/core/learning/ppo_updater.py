@@ -24,7 +24,7 @@ class UpdateMetrics:
     entropy: float
 
 
-class PPOUpdater:
+class PpoUpdater:
     """Update the same model held by the learner."""
 
     def __init__(

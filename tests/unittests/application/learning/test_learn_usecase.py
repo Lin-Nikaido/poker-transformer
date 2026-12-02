@@ -8,7 +8,7 @@ import pytest
 from poker.application.learning.learn_usecase import learn_epoch_usecase
 from poker.application.learning.learn_usecase import resume_learning_usecase
 from poker.core.encoding.observation_encoder import ObservationEncoder
-from poker.core.learning.ppo_updater import PPOUpdater
+from poker.core.learning.ppo_updater import PpoUpdater
 from poker.core.learning.self_play_trainer import SelfPlayTrainer
 from poker.core.models.poker_transformer import PokerTransformer
 from poker.core.players.model_player import ModelPlayer
@@ -19,7 +19,7 @@ from poker.core.types.training import EpochResult
 from poker.infrastructure.game_engine.pokerkit_engine import PokerKitGameEngine
 
 
-def make_training() -> tuple[SelfPlayTrainer, PPOUpdater]:
+def make_training() -> tuple[SelfPlayTrainer, PpoUpdater]:
     model = PokerTransformer()
     encoder = ObservationEncoder()
     trainer = SelfPlayTrainer(
@@ -30,7 +30,7 @@ def make_training() -> tuple[SelfPlayTrainer, PPOUpdater]:
         engine=PokerKitGameEngine(seed=256),
         seat_seed=258,
     )
-    return trainer, PPOUpdater(model=model, encoder=encoder)
+    return trainer, PpoUpdater(model=model, encoder=encoder)
 
 
 @pytest.mark.asyncio

@@ -9,7 +9,7 @@ from typing import cast
 
 import torch
 
-from poker.core.learning.ppo_updater import PPOUpdater
+from poker.core.learning.ppo_updater import PpoUpdater
 from poker.core.learning.self_play_trainer import CollectionState
 from poker.core.learning.self_play_trainer import SelfPlayTrainer
 from poker.core.players.model_player import ModelPlayer
@@ -22,7 +22,7 @@ from poker.core.types.training import EpochResult
 def _learner(
     *,
     trainer: SelfPlayTrainer,
-    updater: PPOUpdater,
+    updater: PpoUpdater,
 ) -> ModelPlayer:
     learner = trainer.learner
     if (
@@ -36,7 +36,7 @@ def _learner(
 def _set_frozen_opponents(
     *,
     trainer: SelfPlayTrainer,
-    updater: PPOUpdater,
+    updater: PpoUpdater,
     seeds: CollectionSeeds,
     epoch: int,
 ) -> None:
@@ -59,7 +59,7 @@ def _set_frozen_opponents(
 async def learn_epoch_usecase(
     *,
     trainer: SelfPlayTrainer,
-    updater: PPOUpdater,
+    updater: PpoUpdater,
     seeds: CollectionSeeds,
     epoch: int,
     episode_count: int,
@@ -153,7 +153,7 @@ async def learn_epoch_usecase(
 async def _collect_and_update(
     *,
     trainer: SelfPlayTrainer,
-    updater: PPOUpdater,
+    updater: PpoUpdater,
     epoch: int,
     episode_count: int,
 ) -> EpochResult:
@@ -177,7 +177,7 @@ async def _collect_and_update(
 async def resume_learning_usecase(
     *,
     trainer: SelfPlayTrainer,
-    updater: PPOUpdater,
+    updater: PpoUpdater,
     seeds: CollectionSeeds,
     store: BaseCheckpointStore,
 ) -> dict[str, object]:

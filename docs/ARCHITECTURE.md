@@ -32,7 +32,7 @@ Dependencies point inward: command-line and infrastructure adapters connect to
 application/core contracts; domain logic does not import CLI, application, or
 infrastructure modules. ModelPlayer directly holds its PyTorch `nn.Module` in
 `core/`. Application functions do not retain state in classes, globals, or closures.
-GameRunner, RolloutGameObserver, SelfPlayTrainer, and PPOUpdater own domain and
+GameRunner, RolloutGameObserver, SelfPlayTrainer, and PpoUpdater own domain and
 learning state in Core. Application connects their methods with save/report ports.
 Inject dependencies explicitly; do not introduce shared mutable game registries.
 Define project-specific exceptions in `core/types/exceptions.py`.
@@ -80,7 +80,7 @@ The planned `poker learn` command calls a function-only `learn_usecase`. Core
 `SelfPlayTrainer` holds the learner and training counters and runs
 one learner against five injected opponents; `RolloutGameObserver`
 collects the learner's trajectory through the existing observer contract;
-`PPOUpdater` updates the same `learner.model` parameters. The first opponents
+`PpoUpdater` updates the same `learner.model` parameters. The first opponents
 are random, and later opponents use a distinct frozen copy from the previous
 epoch. Application functions handle checkpoint I/O and reporting via injected
 ports. The `learn` CLI and trained-model play remain roadmap work.
@@ -89,7 +89,7 @@ For each training hand, `SelfPlayTrainer` creates a fresh 100 BB game and calls
 `GameRunner.run_hand` with a `RolloutGameObserver`. The runner requests and
 applies each player's decision, then notifies the observer. The observer keeps
 the learner's decisions in order and attaches its terminal reward from
-`HandResult`. `PPOUpdater` computes masked PPO losses over the saved decisions
+`HandResult`. `PpoUpdater` computes masked PPO losses over the saved decisions
 using the hand's final reward as the undiscounted return. It performs multiple
 full-batch optimizer steps. `CollectionSeeds` derives distinct engine, seat, and player
 seeds for training and evaluation from a root. The composition boundary distributes

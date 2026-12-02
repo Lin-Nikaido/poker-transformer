@@ -82,7 +82,7 @@ Primary documents:
   the existing player and game-engine contracts.
 - `RolloutGameObserver` implements `BaseGameObserver` and collects learner
   decisions and terminal rewards from each hand result.
-- `PPOUpdater` updates the learner model from collected trajectories. Training
+- `PpoUpdater` updates the learner model from collected trajectories. Training
   starts against random opponents and then uses an independent frozen copy from
   the previous epoch. Each training hand starts at 100 BB per player.
 

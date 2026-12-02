@@ -52,7 +52,7 @@ The Step 01 MVP specification has been agreed with the user:
 - GameRunner.run_hand is shared by play and rollout collection. Application
   play_usecase only calls that method and passes injected observers through.
 - Future Core SelfPlayTrainer owns the learner and training counters and runs hands;
-  RolloutGameObserver gathers learner-local experience, and PPOUpdater updates the
+  RolloutGameObserver gathers learner-local experience, and PpoUpdater updates the
   same learner.model instance. Frozen opponent weights are independent copies.
 - Planned CLI names are `learn` and `play`. Complete play uses one human and five
   model players; a random baseline is a pre-training smoke test.

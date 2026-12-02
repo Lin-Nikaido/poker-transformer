@@ -32,3 +32,21 @@ buy-in amount or press Enter to end the session. Enter `f` to fold, `x` to check
 `c` to call, or `b` / `r` followed by a pot fraction to bet / raise, for
 example `r 0.5`. The available fractions are `0.2`, `0.5`, `0.8`, `1.0`,
 `1.5`, and `2.0`. The displayed action list depends on the current game state.
+
+## Training and inference
+
+```powershell
+uv run poker learn --checkpoint model.pt --seed 7 --epochs 1 --episodes 2
+uv run poker learn --checkpoint model.pt --resume --epochs 1
+uv run poker infer --checkpoint model.pt --request decision.json --seed 7
+uv run poker evaluate --checkpoint model.pt
+uv run poker play --checkpoint model.pt
+```
+
+`learn` saves after each completed epoch and refuses to overwrite an existing
+checkpoint unless resumed. On resume, the saved seed, PPO configuration and
+episode count are restored; `--epochs` counts additional epochs. PPO uses full
+batches, so large episode counts can require substantial memory. `infer` reads a
+JSON `DecisionRequest` and writes a JSON `PlayerDecision`; observations must
+contain six players. `evaluate` displays recorded training metrics only, not
+playing-strength evaluation. Fixed-opponent matches are planned for Step 13.

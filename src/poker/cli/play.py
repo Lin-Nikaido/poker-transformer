@@ -12,6 +12,7 @@ import asyncio
 import secrets
 from decimal import Decimal
 from decimal import InvalidOperation
+from pathlib import Path
 from typing import Literal
 
 import typer
@@ -36,6 +37,9 @@ from poker.core.types.game import HandResult
 from poker.core.types.primitives import Seat
 from poker.core.types.primitives import Street
 from poker.core.types.table import TableState
+from poker.infrastructure.checkpoint.file_checkpoint_store import (
+    FileCheckpointStore,
+)
 from poker.infrastructure.game_engine.pokerkit_engine import PokerKitGameEngine
 
 
@@ -283,10 +287,26 @@ async def _play(*, model: nn.Module | None = None) -> None:
                 game.buy_in(player_id=player.player_id, amount=amount)
 
 
+async def _play_checkpoint(*, checkpoint: Path) -> None:
+    saved = await FileCheckpointStore(path=checkpoint).load()
+    model = PokerTransformer()
+    model.load_state_dict(saved.model)
+    await _play(model=model.eval())
+
+
 @app.callback()
-def play(*, model: bool = False) -> None:
+def play(
+    *,
+    model: bool = False,
+    checkpoint: Path | None = None,
+) -> None:
     """Play against random players or an untrained model."""
+    if model and checkpoint is not None:
+        raise typer.BadParameter("Choose either --model or --checkpoint")
     try:
+        if checkpoint is not None:
+            asyncio.run(_play_checkpoint(checkpoint=checkpoint))
+            return
         opponent_model = PokerTransformer().eval() if model else None
         if model:
             typer.echo("Playing against an untrained model.")

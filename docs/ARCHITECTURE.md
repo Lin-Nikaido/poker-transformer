@@ -84,6 +84,10 @@ collects the learner's trajectory through the existing observer contract;
 are random, and later opponents use a distinct frozen copy from the previous
 epoch. Application functions handle checkpoint I/O and reporting via injected
 ports. The CLI composes training dependencies and loads checkpoints for inference and play.
+`MatchEvaluator` runs independent six-player hands with a rotating roster and
+summarizes the learner's chip profits. Evaluation CLI composition runs in a
+separate process because PokerKit initialization consumes Python's global RNG;
+its engine and player seeds are derived from the evaluation seed namespace.
 
 For each training hand, `SelfPlayTrainer` creates a fresh 100 BB game and calls
 `GameRunner.run_hand` with a `RolloutGameObserver`. The runner requests and

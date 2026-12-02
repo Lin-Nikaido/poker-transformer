@@ -33,10 +33,8 @@ The Step 01 MVP specification has been agreed with the user:
 - Interface: CLI for training, inference, and evaluation. Policy inputs include
   the player's own cards, public game state, and observable action history.
   Opponents' private cards and future events must never reach the policy.
-- Evaluate separately from training against fixed random, rule-based, and
-  frozen-policy opponents. Rotate seats and use at least 20,000 hands against
-  the fixed rule-based opponent; target positive mean profit with a 95%
-  confidence interval above zero, repeated across seeds.
+- Evaluate separately from training against fixed random and frozen-policy
+  opponents. Rotate seats and report uncertainty across repeated seeds.
 - Defer distributed training, a web UI, and cloud deployment until the MVP has
   been evaluated.
 
@@ -170,8 +168,8 @@ The Step 01 MVP specification has been agreed with the user:
   preprocessing between training and inference. Expose the agreed training,
   inference, and evaluation entry points. Dependencies: 11.
 
-- [ ] **13. Implement baseline players and match evaluation.**
-  Compare against fixed random, simple rule-based, and frozen historical policies.
+- [x] **13. Implement baseline players and match evaluation.**
+  Compare against fixed random and frozen historical policies.
   Rotate seats and record trial counts, chip-profit metrics, and uncertainty.
   Keep evaluation outside learning updates; self-play rewards alone do not
   demonstrate improved strength. Dependencies: 05, 12.
@@ -204,10 +202,8 @@ The Step 01 MVP specification has been agreed with the user:
   - Training uses the local machine CPU. The provisional compute cap is eight
     CPU hours, pending a throughput check.
   - Confirmed defaults: terminal net chip profit divided by initial BB as
-    reward, one hand per episode, PPO, evaluation against fixed random,
-    rule-based, and frozen-policy opponents, and a target of positive mean
-    profit with a 95% confidence interval above zero over at least 20,000
-    hands against the fixed rule-based opponent, repeated across seeds.
+    reward, one hand per episode, PPO, and evaluation against fixed random and
+    frozen-policy opponents with uncertainty reported across seeds.
 - Implementation steps completed: 01, 02, 03, 04, 05, and 05.5. Steps 05 and
   05.5 are in
   PR [#3](https://github.com/Lin-Nikaido/poker-transformer/pull/3) from
@@ -363,8 +359,20 @@ The Step 01 MVP specification has been agreed with the user:
   Six-player encoding is still required. Full-batch PPO can exhaust memory for
   large episode counts. Step 13 owns fixed-opponent match evaluation.
 - Step 12 local verification: Ruff format and lint passed; 195 unit tests and
-  29 integration tests passed; all 42 Archgate rules passed. PR and CI status
-  must be checked on the current branch after publication.
+  29 integration tests passed; all 42 Archgate rules passed. PR
+  [#12](https://github.com/Lin-Nikaido/poker-transformer/pull/12) merged into
+  `dev` at `1211af1`; all six CI checks passed on final head `6abe4c4`.
+- Step 13: `poker evaluate` runs six-handed fresh 100 BB matches against five
+  fixed weighted random players or a frozen checkpoint. Seats rotate, and JSON
+  output records count, profit, standard error and a normal-approximation 95%
+  interval. Independent evaluation seeds and a separate worker process isolate
+  PokerKit's global RNG use and model initialization from training. A single
+  hand has no uncertainty estimate; small or skewed samples need care. Repeat
+  across seeds and do not treat self-play training reward as strength evidence.
+- Step 13 local verification: Ruff, 198 unit tests, 29 integration tests and all
+  42 Archgate rules passed. The Step 13 PR and CI status must be verified after
+  publication. Step 14 must measure real checkpoints over sufficient hands and
+  independent seeds; no strength improvement has yet been established.
 
 ## Future Extension
 

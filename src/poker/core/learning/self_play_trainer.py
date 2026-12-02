@@ -116,13 +116,13 @@ class SelfPlayTrainer:
     async def collect_batch(
         self,
         *,
-        episode_count: int,
+        rollout_size: int,
     ) -> tuple[RolloutEpisode, ...]:
         """Run fresh 100 BB hands in collection order."""
-        if episode_count <= 0:
+        if rollout_size <= 0:
             raise ValueError("Episode count must be positive")
         episodes: list[RolloutEpisode] = []
-        for _ in range(episode_count):
+        for _ in range(rollout_size):
             game = GameRunner(engine=self._engine)
             players = [self._learner, *self._opponents]
             self._random.shuffle(players)

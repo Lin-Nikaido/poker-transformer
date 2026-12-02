@@ -37,6 +37,7 @@ class PpoUpdater:
         value_coefficient: float = 0.5,
         entropy_coefficient: float = 0.01,
         update_epochs: int = 4,
+        batch_size: int | None = None,
     ) -> None:
         if (
             learning_rate <= 0
@@ -53,6 +54,7 @@ class PpoUpdater:
                 )
             )
             or update_epochs <= 0
+            or (batch_size is not None and batch_size <= 0)
         ):
             raise ValueError("Invalid PPO configuration")
         self.model = model
@@ -63,6 +65,7 @@ class PpoUpdater:
         self.entropy_coefficient = entropy_coefficient
         self.learning_rate = learning_rate
         self.update_epochs = update_epochs
+        self.batch_size = batch_size
 
     def update(
         self,
@@ -107,39 +110,61 @@ class PpoUpdater:
         if not observations:
             raise ValueError("PPO requires at least one decision")
         for _ in range(self.update_epochs):
-            output = self.model.forward_batch(observations=tuple(observations))
-            device = output.action_logits.device
-            masked = output.action_logits.masked_fill(
-                ~torch.tensor(masks, dtype=torch.bool, device=device),
-                -torch.inf,
-            )
-            distribution = torch.distributions.Categorical(logits=masked)
-            log_probs = distribution.log_prob(
-                torch.tensor(actions, device=device)
-            )
-            ratio = (log_probs - torch.tensor(old_logs, device=device)).exp()
-            advantage = torch.tensor(advantages, device=device)
-            policy_loss = -torch.minimum(
-                ratio * advantage,
-                ratio.clamp(1 - self.clip, 1 + self.clip) * advantage,
-            ).mean()
-            value_loss = (
-                (output.state_value - torch.tensor(rewards, device=device))
-                .square()
-                .mean()
-            )
-            entropy = distribution.entropy().mean()
-            loss = (
-                policy_loss
-                + self.value_coefficient * value_loss
-                - self.entropy_coefficient * entropy
-            )
-            self.optimizer.zero_grad()
-            loss.backward()
-            self.optimizer.step()
+            policy_sum = value_sum = entropy_sum = 0.0
+            for start in range(
+                0, len(observations), self.batch_size or len(observations)
+            ):
+                end = min(
+                    start + (self.batch_size or len(observations)),
+                    len(observations),
+                )
+                output = self.model.forward_batch(
+                    observations=tuple(observations[start:end])
+                )
+                device = output.action_logits.device
+                masked = output.action_logits.masked_fill(
+                    ~torch.tensor(
+                        masks[start:end], dtype=torch.bool, device=device
+                    ),
+                    -torch.inf,
+                )
+                distribution = torch.distributions.Categorical(logits=masked)
+                log_probs = distribution.log_prob(
+                    torch.tensor(actions[start:end], device=device)
+                )
+                ratio = (
+                    log_probs
+                    - torch.tensor(old_logs[start:end], device=device)
+                ).exp()
+                advantage = torch.tensor(advantages[start:end], device=device)
+                policy_loss = -torch.minimum(
+                    ratio * advantage,
+                    ratio.clamp(1 - self.clip, 1 + self.clip) * advantage,
+                ).mean()
+                value_loss = (
+                    (
+                        output.state_value
+                        - torch.tensor(rewards[start:end], device=device)
+                    )
+                    .square()
+                    .mean()
+                )
+                entropy = distribution.entropy().mean()
+                loss = (
+                    policy_loss
+                    + self.value_coefficient * value_loss
+                    - self.entropy_coefficient * entropy
+                )
+                self.optimizer.zero_grad()
+                loss.backward()
+                self.optimizer.step()
+                size = end - start
+                policy_sum += float(policy_loss.detach()) * size
+                value_sum += float(value_loss.detach()) * size
+                entropy_sum += float(entropy.detach()) * size
         return UpdateMetrics(
             len(actions),
-            float(policy_loss.detach()),
-            float(value_loss.detach()),
-            float(entropy.detach()),
+            policy_sum / len(actions),
+            value_sum / len(actions),
+            entropy_sum / len(actions),
         )

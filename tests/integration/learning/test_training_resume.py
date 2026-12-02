@@ -42,7 +42,7 @@ def make_training() -> tuple[SelfPlayTrainer, PpoUpdater]:
         engine=PokerKitGameEngine(seed=seeds.training_engine),
         seat_seed=seeds.training_seat,
     )
-    return trainer, PpoUpdater(model=model, encoder=encoder)
+    return trainer, PpoUpdater(model=model, encoder=encoder, batch_size=1)
 
 
 @pytest.mark.asyncio
@@ -55,7 +55,7 @@ async def test_resume_matches_uninterrupted_training(tmp_path) -> None:
         updater=updater,
         seeds=seeds,
         epoch=0,
-        episode_count=2,
+        rollout_size=2,
         store=store,
     )
     frozen = trainer.opponents[0].model
@@ -67,7 +67,7 @@ async def test_resume_matches_uninterrupted_training(tmp_path) -> None:
         updater=updater,
         seeds=seeds,
         epoch=1,
-        episode_count=2,
+        rollout_size=2,
         store=store,
     )
     saved = await store.load()
@@ -87,7 +87,7 @@ async def test_resume_matches_uninterrupted_training(tmp_path) -> None:
         updater=initial_updater,
         seeds=seeds,
         epoch=0,
-        episode_count=2,
+        rollout_size=2,
         store=first_store,
     )
     checkpoint = await resume_learning_usecase(
@@ -104,7 +104,7 @@ async def test_resume_matches_uninterrupted_training(tmp_path) -> None:
         updater=replay_updater,
         seeds=seeds,
         epoch=1,
-        episode_count=2,
+        rollout_size=2,
         store=first_store,
     )
     assert actual == expected

@@ -366,6 +366,11 @@ The Step 01 MVP specification has been agreed with the user:
   29 integration tests passed; all 42 Archgate rules passed. PR and CI status
   must be checked on the current branch after publication.
 
+- Training CLI supports `--rollout-size` hands collected per round, `--batch-size`
+  decisions per optimizer step, and `--epoch` collection-update rounds. New
+  runs traverse the collected decisions once per round; older checkpoints
+  retain their saved PPO update count and minibatch settings on resume.
+
 ## Future Extension
 
 - Extend model observations and interactive model play to support fewer than

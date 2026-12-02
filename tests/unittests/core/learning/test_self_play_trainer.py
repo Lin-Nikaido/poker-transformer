@@ -35,12 +35,12 @@ async def test_restored_stream_replays_next_hand() -> None:
         )
 
     trainer = make()
-    await trainer.collect_batch(episode_count=1)
+    await trainer.collect_batch(rollout_size=1)
     state = trainer.snapshot()
-    expected = await trainer.collect_batch(episode_count=1)
+    expected = await trainer.collect_batch(rollout_size=1)
     restored = make()
     restored.restore(state=state)
-    actual = await restored.collect_batch(episode_count=1)
+    actual = await restored.collect_batch(rollout_size=1)
     assert actual[0].learner_seat == expected[0].learner_seat
     assert (
         actual[0].trajectory.terminal_reward
@@ -59,8 +59,8 @@ async def test_collects_fresh_ordered_episodes() -> None:
         engine=PokerKitGameEngine(seed=60),
         seat_seed=30,
     )
-    first = await trainer.collect_batch(episode_count=2)
-    second = await trainer.collect_batch(episode_count=1)
+    first = await trainer.collect_batch(rollout_size=2)
+    second = await trainer.collect_batch(rollout_size=1)
     assert [episode.index for episode in (*first, *second)] == [0, 1, 2]
     assert (
         len({episode.trajectory.hand_id for episode in (*first, *second)}) == 3
@@ -118,9 +118,9 @@ async def test_reproducible_streams_are_independent() -> None:
             ),
             table_seat=seat,
         )
-    initial = await first.collect_batch(episode_count=3)
+    initial = await first.collect_batch(rollout_size=3)
     await evaluation.run_hand()
-    replay = await second.collect_batch(episode_count=3)
+    replay = await second.collect_batch(rollout_size=3)
     for a, b in zip(initial, replay, strict=True):
         assert a.learner_seat == b.learner_seat
         assert a.trajectory.terminal_reward == b.trajectory.terminal_reward
@@ -163,6 +163,6 @@ async def test_independent_seeds_do_not_require_engine_seed_match() -> None:
         engine=PokerKitGameEngine(seed=999),
         seat_seed=42,
     )
-    (episode,) = await trainer.collect_batch(episode_count=1)
+    (episode,) = await trainer.collect_batch(rollout_size=1)
     assert episode.seat_seed == 42
     assert episode.engine_seed == 999

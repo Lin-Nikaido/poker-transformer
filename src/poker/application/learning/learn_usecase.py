@@ -25,6 +25,7 @@ def _ppo_config(*, updater: PpoUpdater) -> PpoConfig:
         value_coefficient=updater.value_coefficient,
         entropy_coefficient=updater.entropy_coefficient,
         update_epochs=updater.update_epochs,
+        batch_size=updater.batch_size,
     )
 
 
@@ -71,7 +72,7 @@ async def learn_epoch_usecase(
     updater: PpoUpdater,
     seeds: CollectionSeeds,
     epoch: int,
-    episode_count: int,
+    rollout_size: int,
     store: BaseCheckpointStore,
 ) -> EpochResult:
     """Collect one epoch, update, freeze opponents, and save progress."""
@@ -117,7 +118,7 @@ async def learn_epoch_usecase(
         trainer=trainer,
         updater=updater,
         epoch=epoch,
-        episode_count=episode_count,
+        rollout_size=rollout_size,
     )
     learner.policy_version = str(epoch + 1)
     _set_frozen_opponents(
@@ -138,7 +139,7 @@ async def learn_epoch_usecase(
         torch_rng=torch.get_rng_state(),
         python_rng=random.getstate(),
         history=(*history, result),
-        episode_count=episode_count,
+        rollout_size=rollout_size,
     )
     await store.save(checkpoint=checkpoint)
     return result
@@ -149,9 +150,9 @@ async def _collect_and_update(
     trainer: SelfPlayTrainer,
     updater: PpoUpdater,
     epoch: int,
-    episode_count: int,
+    rollout_size: int,
 ) -> EpochResult:
-    episodes = await trainer.collect_batch(episode_count=episode_count)
+    episodes = await trainer.collect_batch(rollout_size=rollout_size)
     metrics = updater.update(episodes=episodes, policy_version=str(epoch))
     return EpochResult(
         epoch=epoch,

@@ -80,3 +80,40 @@ def test_rejects_unusable_trajectories(episode: RolloutEpisode) -> None:
     )
     with pytest.raises(ValueError):
         updater.update(episodes=(episode,), policy_version="v1")
+
+
+def test_ppo_updates_in_minibatches() -> None:
+    model = PokerTransformer()
+    updater = PpoUpdater(
+        model=model,
+        encoder=ObservationEncoder(),
+        update_epochs=2,
+        batch_size=2,
+    )
+    metrics = updater.update(
+        episodes=tuple(make_episode() for _ in range(5)), policy_version="v1"
+    )
+    assert metrics.decisions == 5
+    assert (
+        updater.optimizer.state[model.action_head.weight]["step"].item() == 6
+    )
+
+
+def test_minibatch_splits_decisions_within_one_hand() -> None:
+    episode = make_episode()
+    trajectory = episode.trajectory.model_copy(
+        update={"decisions": episode.trajectory.decisions * 5}
+    )
+    episode = episode.model_copy(update={"trajectory": trajectory})
+    model = PokerTransformer()
+    updater = PpoUpdater(
+        model=model,
+        encoder=ObservationEncoder(),
+        update_epochs=1,
+        batch_size=2,
+    )
+    metrics = updater.update(episodes=(episode,), policy_version="v1")
+    assert metrics.decisions == 5
+    assert (
+        updater.optimizer.state[model.action_head.weight]["step"].item() == 3
+    )

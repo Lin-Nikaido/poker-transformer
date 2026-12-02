@@ -91,7 +91,7 @@ applies each player's decision, then notifies the observer. The observer keeps
 the learner's decisions in order and attaches its terminal reward from
 `HandResult`. `PpoUpdater` computes masked PPO losses over the saved decisions
 using the hand's final reward as the undiscounted return. It performs multiple
-full-batch optimizer steps. `CollectionSeeds` derives distinct engine, seat, and player
+optimizer steps over decision-based minibatches. `CollectionSeeds` derives distinct engine, seat, and player
 seeds for training and evaluation from a root. The composition boundary distributes
 these seeds when constructing the engine, players, and trainer; it must create
 separate instances for evaluation. The trainer receives only its seat seed and

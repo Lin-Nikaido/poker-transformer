@@ -4,6 +4,7 @@
 
 from typing import Literal
 
+from pydantic import AliasChoices
 from pydantic import BaseModel
 from pydantic import ConfigDict
 from pydantic import Field
@@ -55,6 +56,7 @@ class PpoConfig(BaseModel):
     value_coefficient: float = Field(ge=0)
     entropy_coefficient: float = Field(ge=0)
     update_epochs: int = Field(gt=0)
+    batch_size: int | None = Field(default=None, gt=0)
 
 
 class TrainingCheckpoint(BaseModel):
@@ -77,4 +79,6 @@ class TrainingCheckpoint(BaseModel):
     torch_rng: Tensor
     python_rng: RandomState
     history: tuple[EpochResult, ...]
-    episode_count: int = Field(gt=0)
+    rollout_size: int = Field(
+        gt=0, validation_alias=AliasChoices("rollout_size", "episode_count")
+    )

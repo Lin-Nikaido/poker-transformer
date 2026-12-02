@@ -24,15 +24,16 @@ async def _learn(
     *,
     path: Path,
     seed: int,
-    epochs: int,
-    episodes: int,
+    epoch: int,
+    rollout_size: int,
+    batch_size: int | None,
     resume: bool,
 ) -> None:
     store = FileCheckpointStore(path=path)
     checkpoint = await store.load() if resume else None
     if checkpoint:
         seed = checkpoint.root_seed
-        episodes = checkpoint.episode_count
+        rollout_size = checkpoint.rollout_size
         config = checkpoint.ppo_config
     else:
         if await asyncio.to_thread(path.exists):
@@ -42,7 +43,8 @@ async def _learn(
             clip=0.2,
             value_coefficient=0.5,
             entropy_coefficient=0.01,
-            update_epochs=4,
+            update_epochs=1,
+            batch_size=batch_size,
         )
     seeds = CollectionSeeds(root=seed)
     trainer, updater = training_components(seeds=seeds, config=config)
@@ -53,13 +55,13 @@ async def _learn(
                 trainer=trainer, updater=updater, seeds=seeds, store=store
             )
         ).epoch
-    for epoch in range(start, start + epochs):
+    for epoch_index in range(start, start + epoch):
         result = await learn_epoch_usecase(
             trainer=trainer,
             updater=updater,
             seeds=seeds,
-            epoch=epoch,
-            episode_count=episodes,
+            epoch=epoch_index,
+            rollout_size=rollout_size,
             store=store,
         )
         typer.echo(result.model_dump_json())
@@ -70,8 +72,26 @@ def learn(
     *,
     checkpoint: Path = typer.Option(...),
     seed: int = typer.Option(0, min=0, max=2**56 - 1),
-    epochs: int = typer.Option(1, min=1),
-    episodes: int = typer.Option(2, min=1),
+    epoch: int = typer.Option(
+        1,
+        "--epoch",
+        "--epochs",
+        min=1,
+        help="Number of collection and update rounds.",
+    ),
+    rollout_size: int = typer.Option(
+        2,
+        "--rollout-size",
+        "--episodes",
+        min=1,
+        help="Hands collected per round.",
+    ),
+    batch_size: int | None = typer.Option(
+        None,
+        "--batch-size",
+        min=1,
+        help="Maximum decisions per optimizer step.",
+    ),
     resume: bool = False,
 ) -> None:
     """Run additional epochs, saving at each epoch boundary."""
@@ -80,8 +100,9 @@ def learn(
             _learn(
                 path=checkpoint,
                 seed=seed,
-                epochs=epochs,
-                episodes=episodes,
+                epoch=epoch,
+                rollout_size=rollout_size,
+                batch_size=batch_size,
                 resume=resume,
             )
         )

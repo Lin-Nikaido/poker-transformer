@@ -43,7 +43,7 @@ async def test_rejects_mismatched_collection_seeds() -> None:
             updater=updater,
             seeds=CollectionSeeds(root=2),
             epoch=0,
-            episode_count=1,
+            rollout_size=1,
             store=store,
         )
     store.save.assert_not_awaited()
@@ -73,7 +73,7 @@ async def test_epoch_returns_collected_update_result() -> None:
             updater=updater,
             seeds=CollectionSeeds(root=1),
             epoch=0,
-            episode_count=1,
+            rollout_size=1,
             store=store,
         )
     assert result is expected_output
@@ -104,7 +104,7 @@ async def test_resume_returns_loaded_checkpoint() -> None:
             updater=updater,
             seeds=CollectionSeeds(root=1),
             epoch=0,
-            episode_count=1,
+            rollout_size=1,
             store=save_store,
         )
     expected_output = save_store.save.await_args.kwargs["checkpoint"]
@@ -143,7 +143,7 @@ async def test_rejects_incompatible_checkpoint() -> None:
             updater=updater,
             seeds=CollectionSeeds(root=1),
             epoch=0,
-            episode_count=1,
+            rollout_size=1,
             store=save_store,
         )
     checkpoint = save_store.save.await_args.kwargs["checkpoint"]

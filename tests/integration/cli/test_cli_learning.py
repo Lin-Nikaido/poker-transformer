@@ -27,11 +27,18 @@ def test_training_resume_and_inference(tmp_path: Path) -> None:
             str(checkpoint),
             "--seed",
             "7",
-            "--episodes",
+            "--rollout-size",
             "2",
+            "--batch-size",
+            "1",
+            "--epoch",
+            "1",
         ],
     )
     assert first.exit_code == 0, first.output
+    saved = torch.load(checkpoint, weights_only=True)
+    assert saved["ppo_config"]["batch_size"] == 1
+    assert saved["ppo_config"]["update_epochs"] == 1
     duplicate = runner.invoke(app, ["learn", "--checkpoint", str(checkpoint)])
     assert duplicate.exit_code != 0
     resumed = runner.invoke(

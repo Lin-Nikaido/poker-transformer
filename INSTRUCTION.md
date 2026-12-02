@@ -374,6 +374,11 @@ The Step 01 MVP specification has been agreed with the user:
   publication. Step 14 must measure real checkpoints over sufficient hands and
   independent seeds; no strength improvement has yet been established.
 
+- Training CLI supports `--rollout-size` hands collected per round, `--batch-size`
+  decisions per optimizer step, and `--epoch` collection-update rounds. New
+  runs traverse the collected decisions once per round; older checkpoints
+  retain their saved PPO update count and minibatch settings on resume.
+
 ## Future Extension
 
 - Extend model observations and interactive model play to support fewer than

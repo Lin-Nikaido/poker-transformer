@@ -36,7 +36,7 @@ example `r 0.5`. The available fractions are `0.2`, `0.5`, `0.8`, `1.0`,
 ## Training and inference
 
 ```powershell
-uv run poker learn --checkpoint model.pt --seed 7 --epochs 1 --episodes 2
+uv run poker learn --checkpoint model.pt --seed 7 --rollout-size 2 --batch-size 1 --epoch 1
 uv run poker learn --checkpoint model.pt --resume --epochs 1
 uv run poker infer --checkpoint model.pt --request decision.json --seed 7
 uv run poker evaluate --checkpoint model.pt --hands 600 --seed 7
@@ -46,8 +46,12 @@ uv run poker play --checkpoint model.pt
 
 `learn` saves after each completed epoch and refuses to overwrite an existing
 checkpoint unless resumed. On resume, the saved seed, PPO configuration and
-episode count are restored; `--epochs` counts additional epochs. PPO uses full
-batches, so large episode counts can require substantial memory. `infer` reads a
+episode count and minibatch size are restored. `--epoch` counts additional
+collection-and-update rounds. `--rollout-size` sets the hands collected per round,
+and `--batch-size` sets the maximum decisions per optimizer step. A new run uses
+each collected decision once per round. Without `--batch-size`, each update uses all
+decisions. `--epochs` and `--episodes` remain aliases for `--epoch` and
+`--rollout-size`, respectively. Large batches can require substantial memory. `infer` reads a
 JSON `DecisionRequest` and writes a JSON `PlayerDecision`; observations must
 contain six players. `evaluate` runs fresh six-player 100 BB hands against five
 fixed weighted random players, or five frozen players loaded from `--opponent`.
